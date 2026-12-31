@@ -3,20 +3,20 @@
 <linearGradient id="ice" x2="0" y2="1"><stop stop-color="#fff"/><stop offset=".62" stop-color="#fff"/><stop offset="1" stop-color="#81e6ff"/></linearGradient>
 <linearGradient id="sun" x2="0" y2="1"><stop stop-color="#fffa79"/><stop offset=".55" stop-color="#ffdb14"/><stop offset="1" stop-color="#ffa009"/></linearGradient>
 <radialGradient id="foam"><stop stop-color="#e0ffff"/><stop offset="1" stop-color="#43bff8"/></radialGradient>
-<g id="word" font-family="Arial Rounded MT Bold,Arial Black,Arial,sans-serif" font-weight="900" font-size="103" letter-spacing="-4" stroke-linejoin="round">
-<text x="39" y="147" textLength="253" lengthAdjust="spacingAndGlyphs" fill="url(#ice)">Clean</text>
-<text x="304" y="147" textLength="314" lengthAdjust="spacingAndGlyphs" fill="url(#sun)">Master</text>
-</g>
+<path id="clean" d="M104 80C78 55 43 75 43 109S78 158 104 135 M128 68V145 M156 120H202C202 85 154 85 154 120Q154 158 196 142 M263 99V145 M263 121C263 87 218 87 218 121S263 155 263 121 M285 98V145 M285 117C285 89 326 86 326 114V145"/>
+<path id="master" d="M365 145V73L398 121L431 73V145 M496 99V145 M496 121C496 87 451 87 451 121S496 155 496 121 M551 101C513 85 498 117 534 121S552 157 515 142 M581 79V133Q581 150 598 144 M567 100H598 M616 120H661C661 86 614 85 614 120Q614 158 656 142 M682 99V145 M682 124Q684 100 706 99"/>
+<g id="word"><use xlink:href="#clean"/><use xlink:href="#master"/></g>
 <g id="bubble"><circle r="21" fill="url(#foam)" stroke="white" stroke-width="5"/><ellipse cx="-7" cy="-9" rx="7" ry="4" fill="white" transform="rotate(-22)"/></g>
 <path id="star" d="M0 -24Q4 -5 21 0Q4 5 0 24Q-4 5 -21 0Q-4 -5 0 -24" fill="#ffdb14" stroke="white" stroke-width="5"/>
 </defs>
 <use xlink:href="#bubble" transform="translate(92 53)"/><use xlink:href="#bubble" transform="translate(133 39) scale(.55)"/>
 <use xlink:href="#bubble" transform="translate(610 142)"/><use xlink:href="#bubble" transform="translate(642 112) scale(.48)"/>
-<g transform="rotate(-2 330 110) skewX(-4) translate(7 0)">
-<use xlink:href="#word" y="5" stroke="white" stroke-width="46"/>
-<use xlink:href="#word" y="9" stroke="#00565e" stroke-width="30"/>
-<use xlink:href="#word" stroke="#008289" stroke-width="28"/>
-<use xlink:href="#word"/>
+<g transform="rotate(-2 330 110) translate(16 0) skewX(-4) scale(.86 1)" fill="none" stroke-linecap="round" stroke-linejoin="round">
+<use xlink:href="#word" y="5" stroke="white" stroke-width="63"/>
+<use xlink:href="#word" y="9" stroke="#00565e" stroke-width="48"/>
+<use xlink:href="#word" stroke="#008289" stroke-width="45"/>
+<use xlink:href="#clean" stroke="url(#ice)" stroke-width="16"/>
+<use xlink:href="#master" stroke="url(#sun)" stroke-width="16"/>
 </g>
 <use xlink:href="#star" transform="translate(578 49)"/><use xlink:href="#star" transform="translate(34 142) scale(.83)"/>
 </svg>

@@ -212,14 +212,8 @@ footer {
 .icon {
   width: 68%;
   aspect-ratio: 1;
-  background: url("./assets/tools.webp") no-repeat left center / 300% 100%;
+  background-repeat: no-repeat;
   filter: drop-shadow(0 3px 2px #46240430);
-}
-.tool:nth-child(2) .icon {
-  background-position: center;
-}
-.tool:last-child .icon {
-  background-position: right;
 }
 .active,
 #again {
@@ -412,10 +406,158 @@ dialog button:last-child {
   }
 }
 #nozzle {
-  clip-path: inset(0 6% 0 0);
   position: absolute;
   pointer-events: none;
   aspect-ratio: 1;
   transform-origin: top left;
-  background: url("./assets/tools.webp") no-repeat center / 300% 100%;
+  background-repeat: no-repeat;
+}
+#level {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  transform: translate(-50%, -35%);
+  border-radius: 30px;
+  background: #fffef5;
+  border: 2px solid #fff;
+  color: #136c70;
+  font-size: clamp(13px, 1.8dvh, 18px);
+  box-shadow:
+    0 3px 0 #71bdb7,
+    0 4px 9px #175f6044;
+  white-space: nowrap;
+  padding: 0.35em 1em;
+}
+#picker form {
+  display: grid;
+}
+#picker button:last-child {
+  background: transparent;
+}
+#results {
+  display: flex;
+  gap: 14px;
+}
+#results button {
+  font-size: clamp(14px, 2.2dvh, 20px);
+  border: 3px solid white;
+  border-radius: 2em;
+  padding: 0.65em 1.35em;
+}
+#next {
+  background: linear-gradient(#68e6ce, #17b79d);
+  box-shadow: 0 0.6vh #08796f;
+  color: #064641;
+}
+.keyboard .tray:after {
+  background:
+    radial-gradient(#ffffff55 1px, transparent 1.5px) 0 0/8px 8px,
+    linear-gradient(130deg, #ccb9ec, #fbecff 65%, #e3c4ed);
+  box-shadow: inset 0 1.2vh 2vh #9873ba99;
+}
+
+@media (max-height: 500px) and (orientation: landscape) {
+  #results {
+    flex-direction: column;
+    gap: 10px;
+  }
+  #level {
+    top: 5%;
+  }
+}
+/* Safari's toolbar changes the available height independently of the screen width. */
+@media (orientation: portrait) {
+  main {
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+    --room: calc(100dvh - var(--safe-top) - var(--safe-bottom));
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    align-items: center;
+    padding-top: calc(var(--safe-top) + min(1.8dvh, 16px));
+    padding-bottom: calc(var(--safe-bottom) + min(4.2dvh, 38px));
+  }
+  main:before {
+    background-image:
+      linear-gradient(
+        to bottom,
+        #9ee8dc,
+        transparent 6%,
+        transparent 94%,
+        #9ee8dc
+      ),
+      url("./assets/tiles.webp");
+    background-size:
+      100% 100%,
+      145% 100%;
+  }
+  nav,
+  header,
+  .tray,
+  footer {
+    position: relative;
+    inset: auto;
+    transform: none;
+    flex: none;
+  }
+  nav {
+    width: 90%;
+    flex-direction: row;
+    justify-content: space-between;
+  }
+  #lang {
+    position: static;
+    order: 1;
+  }
+  #reset {
+    order: 2;
+  }
+  nav button {
+    width: clamp(44px, calc(var(--room) * 0.06), 56px);
+  }
+  header {
+    width: min(78vw, calc(var(--room) * 0.4));
+    margin-top: -0.5dvh;
+  }
+  .meter {
+    margin-top: 0;
+  }
+  .tray {
+    width: min(94vw, calc(var(--room) * 0.54));
+    margin: 1.9dvh 0 2.4dvh;
+  }
+  footer {
+    gap: 2.2dvh;
+    min-height: calc(min(12dvh, 23vw) + 2.2dvh + 42px);
+    align-content: center;
+  }
+  .tool {
+    width: min(11.8dvh, 23vw);
+  }
+  #tip {
+    font-size: clamp(13px, 2dvh, 19px);
+  }
+}
+@media (orientation: portrait) and (max-height: 630px) {
+  main {
+    padding-bottom: calc(var(--safe-bottom) + 2.6dvh);
+  }
+  header {
+    width: min(70vw, calc(var(--room) * 0.34));
+  }
+  .tray {
+    width: min(94vw, calc(var(--room) * 0.49));
+  }
+}
+@media (orientation: landscape) and (min-height: 501px) {
+  .tray {
+    top: 49.5%;
+  }
+  header {
+    width: min(40dvh, 45vw);
+  }
+  #level {
+    top: 2%;
+  }
 }

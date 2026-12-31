@@ -9,6 +9,23 @@ const zh = {
   change: "EN",
   changeLabel: "Switch to English",
   meter: "清洁度",
+  levelNames: ["小鱼运动鞋", "机械键盘"],
+  levelMenu: "选择关卡",
+  next: "下一关",
+  back: "回到第一关",
+  cancel: "取消",
+  keyboard: {
+    label: "机械键盘，拖动工具清洁",
+    tools: ["扫灰", "吸尘", "擦拭"],
+    steps: [
+      "沿键缝轻扫，刷松碎屑",
+      "按住吸尘，收走碎屑",
+      "滑动软布，擦亮键帽",
+      "清洁完成！按住看原样",
+    ],
+    again: "再清一次",
+    confirm: "重新清洁键盘？",
+  },
   restart: "重新开始",
   shoe: "小鱼运动鞋，拖动工具清洁",
   tools: ["刷洗", "冲水", "擦干"],
@@ -34,6 +51,23 @@ const en: typeof zh = {
   change: "中文",
   changeLabel: "切换到中文",
   meter: "Progress",
+  levelNames: ["Fish sneaker", "Keyboard"],
+  levelMenu: "Choose a level",
+  next: "Next level",
+  back: "Level 1",
+  cancel: "Cancel",
+  keyboard: {
+    label: "Drag to clean the mechanical keyboard",
+    tools: ["Brush", "Vacuum", "Wipe"],
+    steps: [
+      "Brush between the keys",
+      "Hold and drag to vacuum",
+      "Wipe the keycaps clean",
+      "Spotless! Hold to compare",
+    ],
+    again: "Play again",
+    confirm: "Restart the keyboard?",
+  },
   restart: "Restart",
   shoe: "Drag the tool to clean the goldfish sneaker",
   tools: ["Scrub", "Rinse", "Dry"],
@@ -78,6 +112,7 @@ export function switchLanguage() {
   try {
     localStorage.setItem(key, language);
   } catch {}
+  const url = new URL(location.href);
   if (url.searchParams.has("lang")) {
     url.searchParams.set("lang", language);
     history.replaceState(history.state, "", url);

@@ -1,0 +1,89 @@
+# 万物清洁大师 · 美术生成规范 v1.0
+
+适用于中英文版、后续关卡和程序绘制的素材。**把新物件放到第一关的清洗盘里，看起来应当像同一张工作台、同一盏灯下的东西。** 优先保持轮廓、光向、材质和比例一致，再增加装饰。
+
+## 1. 每次生成先看这几张图
+
+| 参考图 | 要延续的特征 |
+|---|---|
+| <img src="src/assets/shoe.webp" width="260" alt="小鱼鞋"> | 主体基准。圆润厚实的造型，奶白织物、薄荷绿内衬、橘色刺绣。细节集中在可触摸区域 |
+| <img src="src/assets/tools.webp" width="300" alt="刷子、喷头、毛巾"> | 工具基准。木纹、软刷毛、亮面塑料和毛圈布能在小图上区分 |
+| <img src="src/assets/desk-tools.webp" width="300" alt="扫灰刷、吸尘器、软布"> | 跨关变化。保留暖木色和青绿，加入薰衣草紫。三种工具靠外形就能分辨 |
+| <img src="src/assets/tiles.webp" width="145" alt="薄荷瓷砖背景"> | 环境基准。左上自然窗光、浅色瓷砖、边缘生活小物，中间给玩家操作 |
+
+生成主体时附上鞋子作为风格参考。生成工具时附上同类工具图，明确只参考材质、光照和造型语言。不要把参考图里的鞋、工具或背景复制到新物件上。键盘的样式以 [keyboard.ts](src/keyboard.ts) 为准，试玩用 `?level=2`。
+
+## 2. 固定项和可变项
+
+| 固定项 | 制作要求 |
+|---|---|
+| 风格 | 柔光 2.5D 休闲手游，圆角厚边、简洁大形、少量真实纹理。避免黑描边、硬阴影、强霓虹和照片级脏污 |
+| 构图 | 正交感俯视，主体完整居中。鞋类略露侧面，键盘等精确操作物件接近正俯视。清洁状态变化时保持镜头、比例、轮廓一致 |
+| 光影 | 主光从左上，右下为柔和接触阴影。物件内部保留遮蔽，外部投影由游戏绘制，移动工具不能带着地面阴影贴图 |
+| 材质 | 布料哑光、短绒可见。木柄有细纹。塑料用宽高光。金属用窄亮边与环境色反射。不要给所有物体套相同亮面 |
+| 交互 | 接触点匹配刷毛、吸口或布面。保持手柄朝向自然。喷头仅允许左右镜像。所有工具图标与拖动图共用取图范围 |
+| 语言 | 主体和工具不带说明文案、水印或品牌。键帽等功能字符由程序绘制。标题、提示和按钮独立本地化 |
+
+配色取自现有代码，作为目标色值。材质受光后允许自然变化。
+
+| 用途 | 颜色 |
+|---|---|
+| 工作台与主色 | 薄荷绿 `#9EE8DC`、深青 `#075C62` |
+| 奶油色主体 | 高光 `#FFFEFA`、中间色 `#FFF0D7`、暗部 `#E5C7AE` |
+| 橘色焦点 | `#FFAC86`、`#F28060` |
+| 第二关辅助色 | `#D8C3FF`、`#B7A0E2` |
+| 当前工具与进度 | `#FFD345`、`#FFAD13` |
+
+新关可以改变物件、垫面、点缀色和清洁方式。优先复用瓷砖、托盘、图标框、进度条和按钮。每关可以藏一个洗净后才看清的小细节，例如小鱼刺绣或浮雕。
+
+## 3. 可复用的生成提示词
+
+先复制固定段，再接一段任务描述。替换方括号内容，生成时开启透明背景。一次只改动一个视觉变量。
+
+**固定段**
+
+```text
+Match the attached Clean Master reference for lighting, silhouette softness,
+material detail and palette only. Original cozy 2.5D mobile game art.
+Chunky rounded shapes, tactile materials, small readable details, soft
+daylight from upper left, gentle occlusion in creases, relaxed contrast.
+Cream, mint and teal with a small warm orange accent. A clear silhouette
+at phone size. Keep the entire object in frame. True transparent alpha
+outside the silhouette. No floor, cast shadow, baked checkerboard, scenery,
+UI, lettering, brand marks, watermark, harsh outlines or dramatic lighting.
+```
+
+**干净主体**
+
+```text
+One clean [object], [view and orientation], [material and finish].
+Include [one reveal detail]. Center it with clear margins on all sides.
+No grime, foam, splashes, tools or hands. Keep the playable surface visible.
+```
+
+**工具**
+
+```text
+One isolated [tool] with [material] and [accent color], centered in a
+square with about 10% clear padding. The working end points [direction],
+the handle points [direction]. No active spray, debris or motion effects.
+```
+
+若生成整排工具，改为 3:1 横图，三件物品各占一格，格间保留透明空隙。优先单件生成再排版。若发现气氛光、白底或缺角，先退回素材修正。
+
+## 4. 接入与成本控制
+
+1. **一件物品只做一张干净底图。** 脏污、泡沫、湿痕和闪光由程序叠加。规则排列且会独立运动的结构可以用 Canvas 绘制，例如键帽。避免为每个清洁阶段重复出图。
+2. 透明原图保留母版。运行资源放入 `src/assets/`，优先使用带透明通道的 WebP。建议新工具图集从 1200 × 400 起试，单关新增位图尽量控制在 1 MB 内。以手机实际清晰度决定是否加大。
+3. 对照 [取图配置](src/index.ts) 检查透明间隙。每帧记录源图起点 x 和宽度，禁止只凭图集总宽度等分。第一关原图宽 2172，毛巾从约 x=1433 开始，等分线 x=1448 会切掉左边并污染喷头。现用三帧为 `[0,724]`、`[694,724]`、`[1412,760]`。换图或缩放后重新测量。
+4. 在 [清洁图层](src/layers.ts) 的 1100 × 720 逻辑画布上校正阴影和接触点。保留工具划过后的材质差异，灰尘和泡沫不能长时间盖住已完成区域。
+
+## 5. 每关交付前检查
+
+- [ ] 将新素材和鞋、两套工具并排看。光向、色温与造型一致，缩小后仍能辨认功能。
+- [ ] 在浅色、深色背景检查透明边缘。按钮图标、拖动工具和左右镜像均无邻图残片、白边、缺口或倒置。
+- [ ] 对照脏、半净、全净三态和按住对比画面。主体不跳位，效果贴合工具落点。
+- [ ] 查看 320 × 568、390 × 844、430 × 772 竖屏和 844 × 390 横屏。检查中英文标题、安全区、进度条、工具和手指遮挡。模拟器不能替代 iPhone Safari 真机验收。
+- [ ] 启动开发服务后运行 `npm run playtest` 和 `node tests/keyboard.cjs`，查看 `artifacts/`。发布前执行 `npm run pages`，核对新增资源体积。
+
+新增关卡时记录参考图、使用的提示词变量、视角、材质、工具接触点和例外。风格基准发生变化时同步更新本文件。
