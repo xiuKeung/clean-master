@@ -561,3 +561,26 @@ dialog button:last-child {
     top: 2%;
   }
 }
+[data-level="3"] .tray:after {
+  background: radial-gradient(ellipse, #ddfaff, #83cdd9 80%);
+  box-shadow: inset 0 1.2vh 2vh #33779866;
+}
+[data-level="4"] .tray:after {
+  background:
+    repeating-linear-gradient(45deg, #ffffff26 0 7px, transparent 7px 14px),
+    linear-gradient(130deg, #ffc4aa, #fff0da);
+  box-shadow: inset 0 1.2vh 2vh #bd727455;
+}
+@media (max-height: 500px) {
+  #picker {
+    padding: 10px 20px;
+  }
+  #picker h2 {
+    margin: 4px 0 8px;
+    font-size: 18px;
+  }
+  #picker button {
+    padding: 7px 16px;
+    margin: 3px;
+  }
+}

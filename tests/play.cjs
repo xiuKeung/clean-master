@@ -84,18 +84,15 @@ const assert = require("node:assert/strict");
         j++
       ) {
         if (s === 1 && j === 0) {
-          for (const [x, facing] of [
-            [0.3, 1],
-            [0.8, -1],
-          ]) {
+          for (const x of [0.3, 0.5, 0.8, 0.94]) {
             await touch("touchStart", x, 0.68);
             await page.waitForSelector("#nozzle:visible");
             const [sx, sy] = await page.locator("#nozzle").evaluate((node) => {
               const m = new DOMMatrix(getComputedStyle(node).transform);
               return [Math.sign(m.a), Math.sign(m.d)];
             });
-            assert.deepEqual([sx, sy], [facing, 1]);
-            await shot("bottom" + facing);
+            assert.deepEqual([sx, sy], [1, 1]);
+            await shot("bottom" + x);
             await touch("touchEnd");
           }
         }

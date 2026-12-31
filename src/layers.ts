@@ -1,3 +1,4 @@
+import { mint } from "./coin";
 export const W = 1100,
   H = 720;
 export function layer(read = true) {
@@ -29,15 +30,22 @@ export function bubble(c: C, x: number, y: number, r: number, soap = false) {
   disk(c, x - r * 0.31, y - r * 0.4, r * 0.21, "#fff");
   disk(c, x + r * 0.28, y + r * 0.56, r * 0.1, "#fffc");
 }
-export function surfaces(image: HTMLImageElement) {
+export function surfaces(
+  image: HTMLImageElement,
+  kind: "shoe" | "coin" | "otter",
+) {
   const base = layer(),
     mud = layer(),
     foam = layer(),
     wet = layer();
-  base.translate(W / 2, H / 2);
-  base.rotate(-0.245);
-  base.drawImage(image, -449, -230, 898, 460);
-  base.resetTransform();
+  if (kind === "coin") mint(base);
+  else if (kind === "otter") base.drawImage(image, 52, 28, 996, 664);
+  else {
+    base.translate(W / 2, H / 2);
+    base.rotate(-0.245);
+    base.drawImage(image, -449, -230, 898, 460);
+    base.resetTransform();
+  }
   const original = base.getImageData(0, 0, W, H);
   // Same splatter field for every replay and comparison.
   let seed = 311;
@@ -83,6 +91,12 @@ export function surfaces(image: HTMLImageElement) {
       p[i + 1] = 91 + shade * 0.83;
       p[i + 2] = 52 + shade * 0.6;
       p[i + 3] = cover * 222 + 14;
+      if (kind === "coin") {
+        p[i] = 44 + shade;
+        p[i + 1] = 94 + shade;
+        p[i + 2] = 76 + shade;
+        p[i + 3] = 95 + cover * 145;
+      } else if (kind === "otter") p[i + 3] = cover * 170 + 13;
     }
   mud.putImageData(paint, 0, 0);
   for (let k = 0; k < 106; k++) {
@@ -93,7 +107,13 @@ export function surfaces(image: HTMLImageElement) {
         xx = x + (rand() - 0.5) * 100,
         yy = y + (rand() - 0.5) * 80;
       disk(mud, xx, yy + r * 0.22, r, "#532e1f99");
-      disk(mud, xx, yy, r, rand() < 0.5 ? "#995f36" : "#ab7344");
+      disk(
+        mud,
+        xx,
+        yy,
+        r,
+        kind === "coin" ? "#427766" : rand() < 0.5 ? "#995f36" : "#ab7344",
+      );
       disk(mud, xx - r * 0.3, yy - r * 0.48, r * 0.18, "#eabe8966");
     }
   }
@@ -107,6 +127,27 @@ export function surfaces(image: HTMLImageElement) {
     if (!original.data[4 * (Math.floor(y) * W + Math.floor(x)) + 3]) continue;
     bubble(foam, x, y, 3 + rand() ** 2 * 19, true);
     if (i % 8 === 0) bubble(wet, x, y, 2 + rand() ** 3 * 13);
+  }
+  if (kind === "otter") {
+    // Draw damp, matted locks over the clean pile.
+    wet.fillStyle = "#72483355";
+    wet.fillRect(0, 0, W, H);
+    wet.lineCap = "round";
+    for (let i = 0; i < 12500; i++) {
+      const x = rand() * W,
+        y = rand() * H,
+        dx = 12 * Math.sin(y / 24 + x / 36);
+      wet.strokeStyle = rand() < 0.5 ? "#48292242" : "#fff2d633";
+      wet.lineWidth = rand() * 4 + 1;
+      wet.beginPath();
+      wet.moveTo(x, y);
+      wet.quadraticCurveTo(x + dx, y + 11, x + dx + 5, y + 19);
+      wet.stroke();
+    }
+  }
+  if (kind === "coin") {
+    wet.fillStyle = "#775e4f8a";
+    wet.fillRect(0, 0, W, H);
   }
   for (const c of [foam, wet, mud]) {
     c.globalCompositeOperation = "destination-in";
