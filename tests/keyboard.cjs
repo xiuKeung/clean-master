@@ -9,6 +9,13 @@ const assert = require("node:assert/strict");
       isMobile: true,
     });
     const errors = [];
+    await page.addInitScript(() => {
+      window.pulses = [];
+      navigator.vibrate = (ms) => {
+        window.pulses.push(ms);
+        return true;
+      };
+    });
     page.on("pageerror", (e) => errors.push(e.message));
     page.on("requestfailed", (r) => errors.push(r.url()));
     await page.goto((process.env.URL || "http://127.0.0.1:5182/") + "?level=2");
@@ -64,6 +71,18 @@ const assert = require("node:assert/strict");
       });
     const pct = async () => parseInt(await page.textContent("output"));
     for (let s = 0; s < 3; s++) {
+      // Check the two sides of the centre line without sweeping a path.
+      for (const side of [0.2, 0.52, 0.92]) {
+        await touch("touchStart", side, 0.55);
+        await page.waitForTimeout(100);
+        const facing = await page.locator("#nozzle").evaluate((tool) => {
+          const m = new DOMMatrix(getComputedStyle(tool).transform);
+          return tool.hidden ? false : m.a > 0 && m.d > 0;
+        });
+        assert.ok(facing);
+        await shot("facing-" + s + "-" + side);
+        await touch("touchEnd");
+      }
       for (
         let j = 0;
         j < 5 &&
@@ -73,6 +92,33 @@ const assert = require("node:assert/strict");
           .evaluate((e) => e.classList.contains("active")));
         j++
       ) {
+        if (s === 1) {
+          await page.waitForTimeout(650);
+          await shot("piles");
+          await touch("touchStart", 0.06, 0.14);
+          const edges = [
+            [0.06, 0.14],
+            [0.94, 0.14],
+            [0.94, 0.88],
+            [0.06, 0.88],
+            [0.06, 0.14],
+          ];
+          for (let side = 0; side < 4; side++) {
+            const [x, y] = edges[side],
+              [a, b] = edges[side + 1];
+            for (let n = 1; n <= 22; n++)
+              await touch(
+                "touchMove",
+                x + ((a - x) * n) / 22,
+                y + ((b - y) * n) / 22,
+              );
+            if (side === 1) await shot("step1");
+          }
+          await touch("touchEnd");
+          await page.waitForTimeout(250);
+          assert.equal(await page.textContent(".active span"), "擦拭");
+          break;
+        }
         await touch("touchStart", 0.1, 0.25);
         for (let i = 0; i < 5; i++) {
           for (let n = 0; n <= 18; n++) {
@@ -82,7 +128,14 @@ const assert = require("node:assert/strict");
               0.27 + i * 0.112,
             );
           }
-          if (i === 1 && j === 0) await shot("step" + s);
+          if (i === 1 && j === 0) {
+            await shot("step" + s);
+            if (s === 0) {
+              await page.waitForTimeout(640);
+              await shot("swept");
+              assert.ok((await pct()) > 0 && (await pct()) < 34);
+            }
+          }
         }
         await touch("touchEnd");
         await page.waitForTimeout(120);
@@ -90,6 +143,8 @@ const assert = require("node:assert/strict");
       }
     }
     assert.equal(await pct(), 100);
+    const pulses = await page.evaluate(() => window.pulses);
+    assert.match(pulses.join(","), /^(9,)+22,(16,)+22,22$/);
     await shot("done");
     await page.tap("#again");
     assert.equal(await pct(), 0);

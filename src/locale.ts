@@ -18,8 +18,8 @@ const zh = {
     label: "机械键盘，拖动工具清洁",
     tools: ["扫灰", "吸尘", "擦拭"],
     steps: [
-      "沿键缝轻扫，刷松碎屑",
-      "按住吸尘，收走碎屑",
+      "沿键缝轻扫，把灰扫出来",
+      "按住吸走四周的碎屑",
       "滑动软布，擦亮键帽",
       "清洁完成！按住看原样",
     ],
@@ -61,7 +61,7 @@ const en: typeof zh = {
     tools: ["Brush", "Vacuum", "Wipe"],
     steps: [
       "Brush between the keys",
-      "Hold and drag to vacuum",
+      "Vacuum the edges",
       "Wipe the keycaps clean",
       "Spotless! Hold to compare",
     ],

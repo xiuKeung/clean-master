@@ -38,10 +38,9 @@ export async function mount(root: HTMLElement) {
  <dialog><form method="dialog"><h2></h2><button></button><button value="restart"></button></form></dialog>
  <dialog id="picker"><form method="dialog"><h2></h2><button value="1"></button><button value="2"></button><button value="cancel"></button></form></dialog>`;
   const el = (id: string) => root.querySelector<HTMLElement>(id)!;
-  const nozzle = el("#nozzle");
+  const toolOverlay = el("#nozzle");
   const canvas = root.querySelector("canvas")!,
     ctx = canvas.getContext("2d")!;
-  nozzle.style.width = (226 / W) * 100 + "%";
   const { base, mud, foam, wet, original } = surfaces(art.shoe);
   const shadow = layer();
   shadow.shadowColor = "#12383499";
@@ -91,7 +90,7 @@ export async function mount(root: HTMLElement) {
     el.style.backgroundSize = (image.width / w) * 100 + "% auto";
     el.style.backgroundPosition = (x / (image.width - w)) * 100 + "% center";
   }
-  sprite(nozzle, art.tools, shoeFrames[1]);
+
   const reduce = matchMedia("(prefers-reduced-motion:reduce)").matches;
   let keyboard: Keyboard | undefined;
   function setLevel() {
@@ -117,6 +116,7 @@ export async function mount(root: HTMLElement) {
     y = 0,
     idle = 0,
     clock = 0,
+    nextDustPulse = 0,
     progress = 0,
     dirty = true,
     scan = false;
@@ -202,6 +202,15 @@ export async function mount(root: HTMLElement) {
     stop();
     step = s;
     keyboard?.start(s);
+    nextDustPulse = 0;
+    toolOverlay.hidden = true;
+    if (keyboard && s < 3) {
+      sprite(toolOverlay, art.deskTools, deskFrames[s]);
+      toolOverlay.style.width = (100 * (s === 2 ? 194 : 205)) / W + "%";
+    } else if (!keyboard && s === 1) {
+      sprite(toolOverlay, art.tools, shoeFrames[1]);
+      toolOverlay.style.width = (226 / W) * 100 + "%";
+    }
     el("#results").hidden = s !== 3;
     idle = progress = 0;
     scan = false;
@@ -450,28 +459,19 @@ export async function mount(root: HTMLElement) {
         ctx.fill(new Path2D("M0 -32Q3 0 25 0Q3 3 0 32Q-3 3 -25 0Q-3 -3 0 -32"));
         ctx.restore();
       }
-    // Let the handle extend past the tray without changing the spray target.
-    nozzle.hidden = !!keyboard || !held || step !== 1;
+    // Overlay tools can extend past the tray without moving the contact point.
+    toolOverlay.hidden = !held || (!keyboard && step !== 1);
+    if (!toolOverlay.hidden) {
+      toolOverlay.style.left = (100 * x) / W + "%";
+      toolOverlay.style.top = (100 * y) / H + "%";
+    }
     if (keyboard) {
       if (held) {
-        ctx.save();
-        ctx.translate(x, y);
-        if (x > W - 220) ctx.scale(-1, 1);
-        if (!reduce && step === 0) ctx.rotate(Math.sin(clock * 23) * 0.07);
-        const [sx, size] = deskFrames[step];
         const w = step === 2 ? 194 : 205;
-        ctx.drawImage(
-          art.deskTools,
-          sx,
-          0,
-          size,
-          art.deskTools.height,
-          [-55, -20, -97][step],
-          [-150, -177, -97][step],
-          w,
-          w,
-        );
-        ctx.restore();
+        const offsetX = [-55, -20, -97][step];
+        const offsetY = [-150, -177, -97][step];
+        const angle = !reduce && step === 0 ? Math.sin(clock * 23) * 0.07 : 0;
+        toolOverlay.style.transform = `rotate(${angle}rad) translate(${(100 * offsetX) / w}%, ${(100 * offsetY) / w}%)`;
       }
       return;
     }
@@ -480,9 +480,7 @@ export async function mount(root: HTMLElement) {
       const angle = reduce ? 0 : Math.sin(clock * 23) * 0.04;
       if (step === 1) {
         const facing = x > W - 290 ? -1 : 1;
-        nozzle.style.left = (100 * x) / W + "%";
-        nozzle.style.top = (100 * y) / H + "%";
-        nozzle.style.transform = `scaleX(${facing}) rotate(${angle}rad) translate(${(60 / 226) * 100}%, ${(35 / 226) * 100}%)`;
+        toolOverlay.style.transform = `scaleX(${facing}) rotate(${angle}rad) translate(${(60 / 226) * 100}%, ${(35 / 226) * 100}%)`;
         ctx.translate(x, y);
         ctx.scale(facing, 1);
         ctx.rotate(angle);
@@ -536,7 +534,16 @@ export async function mount(root: HTMLElement) {
       el("#tip").textContent = controls().steps[step];
     if (keyboard && step < 3) {
       if (held || idle < 0.65 || dirty) {
+        const previous = progress;
         progress = keyboard.tick(dt, step, held, x, y);
+        // Pulse only on newly displaced or collected dust. Completion has its own cue.
+        if (
+          held && step < 2 && progress > previous &&
+          progress < 1 && clock >= nextDustPulse
+        ) {
+          platform.vibrate(step === 0 ? 9 : 16);
+          nextDustPulse = clock + (step === 0 ? 0.12 : 0.16);
+        }
         dirty = true;
         finishProgress();
       }

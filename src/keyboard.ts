@@ -114,13 +114,77 @@ function debris() {
       loose: false,
       gone: false,
       capture: 0,
-      vx: 0,
-      vy: 0,
+      kickX: 0,
+      kickY: 0,
+      endX: ax,
+      endY: ay,
+      age: 0,
+      duration: 0,
+      lift: 0,
+      scatter: rand() - 0.5,
+      drift: rand() - 0.5,
       color: ["#98634b", "#eda856", "#d0a37c", "#b08364", "#ffd391"][i % 5],
     };
   });
 }
 type Crumb = ReturnType<typeof debris>[number];
+// A short kick in the stroke direction, then settle into reachable piles
+// outside the key bed. Keep the top centre clear of the level selector.
+function sweep(p: Crumb, ux: number, uy: number, reduced: boolean) {
+  p.loose = true;
+  const side = ux > 0 ? 1050 : 50;
+  const vertical = uy > 0.45 || (uy > -0.45 && p.ay >= 350) ? 636 : 92;
+  if (
+    Math.abs(ux) > 0.65 &&
+    Math.abs(side - p.ax) < Math.abs(vertical - p.ay) + 120
+  ) {
+    p.endX = side + 32 * p.scatter;
+    p.endY =
+      Math.max(
+        210,
+        Math.min(510, 360 + 150 * Math.round((p.ay + uy * 120 - 360) / 150)),
+      ) +
+      96 * p.drift;
+  } else {
+    const bias = p.ax + ux * 170;
+    const centres =
+      vertical === 92 ? [226, 378, 722, 874] : [224, 392, 550, 708, 876];
+    p.endX =
+      centres.reduce((a, b) =>
+        Math.abs(a - bias) < Math.abs(b - bias) ? a : b,
+      ) +
+      114 * p.scatter;
+    p.endY = vertical + 38 * p.drift;
+  }
+  p.age = 0;
+  p.duration = reduced
+    ? 0
+    : 0.31 +
+      0.13 * (p.scatter + 0.5) +
+      0.00018 * Math.hypot(p.endX - p.ax, p.endY - p.ay);
+  if (!p.duration) {
+    p.x = p.endX;
+    p.y = p.endY;
+    return;
+  }
+  p.kickX = ux * 110 + 40 * p.drift;
+  p.kickY = uy * 110 + 40 * p.scatter;
+}
+function fly(p: Crumb, dt: number) {
+  p.age = Math.min(p.duration, p.age + dt);
+  const t = p.age / p.duration;
+  const slide = t * t * (3 - 2 * t);
+  const kick = 4 * t * (1 - t) * (1 - t);
+  p.x = p.ax + (p.endX - p.ax) * slide + kick * p.kickX;
+  p.y = p.ay + (p.endY - p.ay) * slide + kick * p.kickY;
+  p.lift =
+    (1 - t) * Math.abs(Math.sin(1.36 * Math.PI * t)) * (78 + 42 * p.drift);
+}
+function embedded(c: C, p: Crumb) {
+  disk(c, p.ax, p.ay, p.r + 9, "#71463759");
+  disk(c, p.ax - p.r, p.ay - 4, p.r + 3, "#bd977582");
+  crumb(c, p, p.ax, p.ay);
+}
 function crumb(c: C, p: Crumb, x: number, y: number) {
   const r = p.r;
   disk(c, x, y + 2, r + 1, "#49283870");
@@ -170,7 +234,9 @@ export class Keyboard {
   }
   start(step: number) {
     this.remaining = 1;
-    if (step === 1) for (const p of this.dust) p.loose = true;
+    if (step === 1)
+      for (const p of this.dust)
+        if (!p.loose) sweep(p, p.ax < 550 ? -1 : 1, 0, this.reduced);
     if (step === 2) for (const p of this.dust) p.gone = true;
   }
   // Each physical key has an independent spring and a removable stain.
@@ -190,11 +256,7 @@ export class Keyboard {
       for (const p of this.dust) {
         const dist = (x - p.x) ** 2 + (y - p.y) ** 2;
         if (dist < 78 ** 2 && !p.loose) {
-          p.loose = true;
-          if (!this.reduced) {
-            p.vx = (dx / d) * 210;
-            p.vy = (dy / d) * 210;
-          }
+          sweep(p, dx / d, dy / d, this.reduced);
         }
       }
     for (const [i, k] of keys.entries()) {
@@ -225,6 +287,8 @@ export class Keyboard {
     for (const p of this.dust) {
       if (p.gone) continue;
       if (step === 1 && p.capture > 0) {
+        p.age = p.duration;
+        p.lift = 0;
         const amount = Math.min(1, dt / p.capture);
         if (!this.reduced) {
           p.x += (x - p.x) * amount;
@@ -240,10 +304,7 @@ export class Keyboard {
           continue;
         }
       }
-      p.x = Math.max(86, Math.min(1016, p.x + p.vx * dt));
-      p.y = Math.max(139, Math.min(567, p.y + p.vy * dt));
-      p.vx *= Math.exp(-6 * dt);
-      p.vy *= Math.exp(-6 * dt);
+      if (p.age < p.duration) fly(p, dt);
       if (step === 1 || !p.loose) left++;
     }
     this.remaining =
@@ -267,15 +328,30 @@ export class Keyboard {
       }
     }
     for (const p of this.dust) {
-      if (compare) {
-        disk(c, p.ax, p.ay, p.r + 7, "#7e493743");
-        crumb(c, p, p.ax, p.ay);
-      } else if (!p.gone) {
-        if (!p.loose) disk(c, p.x, p.y, p.r + 7, "#7e493743");
-        c.globalAlpha = p.capture ? Math.min(1, p.capture * 13) : 1;
-        crumb(c, p, p.x, p.y);
-        c.globalAlpha = 1;
+      if (compare || !p.loose) {
+        embedded(c, p);
+        continue;
       }
+      if (p.gone) continue;
+      if (p.lift > 0) {
+        disk(c, p.x, p.y + 4, p.r + 3, "#3e254138");
+        // The fine dust lingers at the seam as the larger crumbs jump out.
+        const t = p.age / p.duration;
+        if (p.r > 6 && t < 0.7) {
+          c.globalAlpha = 0.7 - t;
+          disk(
+            c,
+            p.ax + p.kickX * t * 0.55,
+            p.ay - 65 * t,
+            p.r + 10 + t * 28,
+            "#ffedc7b0",
+          );
+          disk(c, p.ax + p.scatter * 90 * t, p.ay - 110 * t, 4, "#fffbec");
+        }
+      }
+      c.globalAlpha = p.capture ? Math.min(1, p.capture * 13) : 1;
+      crumb(c, p, p.x, p.y - p.lift);
+      c.globalAlpha = 1;
     }
     if (step < 3 && idle > 2.5 && this.remaining < 0.3) {
       const target =
