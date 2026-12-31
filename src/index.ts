@@ -1,0 +1,419 @@
+import "./style.css";
+import { debug, images, runtime, stage, Scenes } from "mini-game-framework";
+import { surfaces, layer, bubble, disk, W, H } from "./layers";
+import shoe from "./assets/shoe.webp";
+import tools from "./assets/tools.webp";
+import { copy, switchLanguage } from "./locale";
+import tiles from "./assets/tiles.webp";
+
+const paths = [
+  "M3 9h4l5-5v16l-5-5H3z M16 8q4 4 0 8 M19 5q7 7 0 14",
+  "M3 9h4l5-5v16l-5-5H3z M16 9l6 6m0-6-6 6",
+  "M4 10a8 8 0 1 1 2 8 M4 4v6h6",
+];
+const icon = (n: number) =>
+  '<svg viewBox="0 0 24 24"><path d="' + paths[n] + '"/></svg>';
+
+export async function mount(root: HTMLElement) {
+  const art = await images({ shoe, tools, title: copy.logo, tiles });
+  const { audio, save, platform } = runtime("clean-master:v1", {
+    muted: false,
+    wins: 0,
+  });
+  const scene = new Scenes<{ image: HTMLImageElement }, "playing" | "done">(
+    [{ image: art.shoe }],
+    "playing",
+  );
+  root.innerHTML = `
+ <nav><button id="lang"></button><button id="sound"></button><button id="reset" >${icon(2)}</button></nav>
+ <header><img id="logo"><div class="meter"><span id="label"></span><div class="track"><div id="bar"></div></div><output>0%</output></div></header>
+ <div class="tray"><canvas></canvas><div id="nozzle" aria-hidden="true" hidden></div></div>
+ <footer><div id="tip" role="status"></div>
+ <div id="tools">${copy.tools.map(() => '<div class="tool"><div class="icon"></div><span></span></div>').join("")}</div>
+ <button id="again" hidden></button></footer>
+ <dialog><form method="dialog"><h2></h2><button></button><button value="restart"></button></form></dialog>`;
+  const el = (id: string) => root.querySelector<HTMLElement>(id)!;
+  const nozzle = el("#nozzle");
+  const canvas = root.querySelector("canvas")!,
+    ctx = canvas.getContext("2d")!;
+  nozzle.style.width = (226 / W) * 100 + "%";
+  const { base, mud, foam, wet, original } = surfaces(scene.level.image);
+  const shadow = layer();
+  shadow.shadowColor = "#12383499";
+  shadow.shadowBlur = 32;
+  shadow.shadowOffsetY = 30;
+  shadow.drawImage(base.canvas, 0, 0);
+  for (const [x, y, r] of [
+    [100, 295, 34],
+    [128, 258, 18],
+    [180, 183, 9],
+    [863, 549, 31],
+    [898, 570, 13],
+    [938, 513, 9],
+    [242, 129, 17],
+    [275, 117, 7],
+    [766, 590, 7],
+  ])
+    bubble(shadow, x, y, r);
+  const coats = [mud, foam, wet];
+  const overlay = layer(false),
+    mask = layer();
+  mask.canvas.width = W / 10;
+  mask.canvas.height = H / 10;
+  const targets: number[] = [];
+  for (let i = 0; i < 110 * 72; i++) {
+    if (
+      original.data[
+        ((Math.floor(i / 110) * 10 + 5) * W + (i % 110) * 10 + 5) * 4 + 3
+      ] > 127
+    )
+      targets.push(i);
+  }
+  const reduce = matchMedia("(prefers-reduced-motion:reduce)").matches;
+  let step = 0,
+    held = false,
+    compare = false,
+    x = 0,
+    y = 0,
+    idle = 0,
+    clock = 0,
+    progress = 0,
+    dirty = true,
+    scan = false;
+  let hint = 0,
+    lastScan = 0,
+    lastDraw = 0,
+    lastPop = 0;
+  const particles: {
+    x: number;
+    y: number;
+    vx: number;
+    vy: number;
+    t: number;
+    r: number;
+  }[] = [];
+  const dialog = root.querySelector("dialog")!;
+  function sound() {
+    audio.mute(save.data.muted);
+    el("#sound").innerHTML = icon(+audio.muted);
+    el("#sound").setAttribute(
+      "aria-label",
+      audio.muted ? copy.unmute : copy.mute,
+    );
+  }
+  function translate() {
+    el("#lang").textContent = copy.change;
+    el("#lang").setAttribute("aria-label", copy.changeLabel);
+    el("#logo").setAttribute("src", copy.logo);
+    el("#logo").setAttribute("alt", copy.name);
+    el("#label").textContent = copy.meter;
+    el("#reset").setAttribute("aria-label", copy.restart);
+    canvas.setAttribute("aria-label", copy.shoe);
+    root
+      .querySelectorAll(".tool span")
+      .forEach((e, i) => (e.textContent = copy.tools[i]));
+    el("#again").textContent = copy.again;
+    el("dialog h2").textContent = copy.confirm;
+    el("dialog button").textContent = copy.resume;
+    el("button[value=restart]").textContent = copy.restart;
+    el("#tip").textContent = copy.steps[step];
+    sound();
+  }
+  el("#lang").onclick = () => {
+    switchLanguage();
+    translate();
+  };
+  translate();
+  el("#sound").onclick = () => {
+    save.set({ muted: !audio.muted });
+    sound();
+    audio.unlock();
+    audio.pop(610);
+  };
+  function stop() {
+    held = compare = false;
+    audio.stop();
+    dirty = true;
+  }
+  function update() {
+    const value = Math.min(100, Math.floor(((step + progress) * 100) / 3));
+    el("#bar").style.width = value + "%";
+    el("output").textContent = value + "%";
+  }
+  function begin(s: number) {
+    stop();
+    step = s;
+    idle = progress = 0;
+    scan = false;
+    particles.length = 0;
+    scene.go(s === 3 ? "done" : "playing");
+    mask.fillStyle = "#fff";
+    mask.fillRect(0, 0, 110, 72);
+    overlay.clearRect(0, 0, W, H);
+    if (s < 3) overlay.drawImage(coats[s].canvas, 0, 0);
+    el("#tools").hidden = s === 3;
+    el("#again").hidden = s !== 3;
+    root
+      .querySelectorAll(".tool")
+      .forEach(
+        (e, i) =>
+          (e.className =
+            "tool " + (i === s ? "active" : i < s ? "checked" : "")),
+      );
+    el("#tip").textContent = copy.steps[s];
+    update();
+  }
+  function reset() {
+    scene.load();
+    begin(0);
+  }
+  el("#reset").onclick = () => {
+    stop();
+    if (step === 3 || (!progress && !step)) reset();
+    else {
+      dialog.returnValue = "";
+      dialog.showModal();
+    }
+  };
+  dialog.onclose = () => {
+    if (dialog.returnValue === "restart") reset();
+  };
+  el("#again").onclick = reset;
+  root.querySelectorAll(".tool").forEach((tool, i) =>
+    tool.addEventListener("click", () => {
+      el("#tip").textContent =
+        i === step ? copy.steps[step] : i > step ? copy.wait : copy.done;
+      idle = 0;
+    }),
+  );
+  begin(0);
+  if (import.meta.env.DEV)
+    debug({
+      state: () => ({ scene: scene.state, step, progress, ...save.data }),
+      restart: reset,
+    });
+  // Use weighted coverage over opaque shoe pixels only. No progress outside the shoe.
+  function inspect() {
+    const data = mask.getImageData(0, 0, 110, 72).data;
+    let left = 0,
+      worst = -1;
+    for (const i of targets) {
+      const amount = data[i * 4 + 3];
+      left += amount;
+      if (amount > worst) {
+        worst = amount;
+        hint = i;
+      }
+    }
+    progress = (1 - left / (255 * targets.length)) / 0.95;
+    lastScan = clock;
+    scan = false;
+    update();
+    if (progress >= 1) {
+      platform.vibrate(22);
+      audio.pop(620 + step * 180, 0.12, 0.28);
+      if (step === 2) {
+        save.set({ wins: save.data.wins + 1 });
+        platform.track("complete", { wins: save.data.wins });
+      }
+      begin(step + 1);
+    }
+  }
+  function stamp(px: number, py: number, strength: number) {
+    const r = [83, 107, 127][step] / 10;
+    const a = px / 10,
+      b = py / 10;
+    const g = mask.createRadialGradient(a, b, 0, a, b, r);
+    g.addColorStop(0, "white");
+    g.addColorStop(0.66, "#ffffffdd");
+    g.addColorStop(1, "#ffffff00");
+    mask.save();
+    mask.globalCompositeOperation = "destination-out";
+    mask.globalAlpha = strength;
+    disk(mask, a, b, r, g);
+    mask.restore();
+    scan = dirty = true;
+  }
+  function feedback(speed: number) {
+    if (
+      x < 0 ||
+      y < 0 ||
+      x >= W ||
+      y >= H ||
+      !original.data[(Math.floor(y) * W + Math.floor(x)) * 4 + 3]
+    ) {
+      audio.stop();
+      return;
+    }
+    const k = Math.min(1, speed);
+    audio.texture(
+      [950 + 1250 * k, 3200, 510 + 300 * k][step],
+      [0.29 * k, 0.16, 0.21 * k][step],
+      step === 1 ? 0.55 : 1.1,
+    );
+    if (step < 2 && clock - lastPop > 0.08 + Math.random() * 0.2) {
+      lastPop = clock;
+      audio.pop(410 + Math.random() * 390, 0.028, 0.07);
+    }
+    if (!reduce && particles.length < 50)
+      particles.push({
+        x,
+        y,
+        vx: Math.random() * 320 - 160,
+        vy: -Math.random() * 230,
+        t: 0.52,
+        r: 4 + Math.random() * 15,
+      });
+  }
+  function pointer(phase: string, px: number, py: number) {
+    if (phase === "up") {
+      stop();
+      if (scan) inspect();
+      return;
+    }
+    if (phase === "down") {
+      el("#tip").textContent = copy.steps[step];
+      if (scene.state === "done") {
+        compare = dirty = true;
+        return;
+      }
+      audio.unlock();
+      held = true;
+      x = px;
+      y = py;
+    }
+    if (!held) return;
+    const dist = Math.hypot(px - x, py - y);
+    const count = Math.max(1, Math.ceil(dist / 16));
+    if (step !== 1 && dist > 0) {
+      for (let j = 1; j <= count; j++)
+        stamp(
+          x + ((px - x) * j) / count,
+          y + ((py - y) * j) / count,
+          1 - Math.exp(-dist / count / (step ? 49 : 115)),
+        );
+    }
+    x = px;
+    y = py;
+    idle = 0;
+    dirty = true;
+    if (step !== 1 && dist) feedback(dist / 24);
+  }
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+    ctx.drawImage(shadow.canvas, 0, 0);
+    if (compare) ctx.drawImage(mud.canvas, 0, 0);
+    else if (step < 3) {
+      // Fade between adjacent material states using one shared low-resolution coverage map.
+      if (step < 2) {
+        overlay.clearRect(0, 0, W, H);
+        overlay.drawImage(coats[step + 1].canvas, 0, 0);
+        overlay.globalCompositeOperation = "destination-out";
+        overlay.drawImage(mask.canvas, 0, 0, W, H);
+        overlay.globalCompositeOperation = "source-over";
+        ctx.drawImage(overlay.canvas, 0, 0);
+      }
+      overlay.clearRect(0, 0, W, H);
+      overlay.drawImage(coats[step].canvas, 0, 0);
+      overlay.globalCompositeOperation = "destination-in";
+      overlay.drawImage(mask.canvas, 0, 0, W, H);
+      overlay.globalCompositeOperation = "source-over";
+      ctx.drawImage(overlay.canvas, 0, 0);
+    }
+    for (const p of particles) {
+      ctx.globalAlpha = Math.min(1, p.t * 4);
+      if (step === 2) disk(ctx, p.x, p.y, 3, "white");
+      else bubble(ctx, p.x, p.y, p.r, step === 0);
+    }
+    ctx.globalAlpha = 1;
+    if (step === 3 && !compare)
+      for (const [a, b] of [
+        [240, 340],
+        [820, 170],
+        [680, 515],
+        [375, 530],
+      ]) {
+        ctx.save();
+        ctx.translate(a, b);
+        const r = 1 + (reduce ? 0 : 0.32 * Math.sin(clock * 4 + a));
+        ctx.scale(r, r);
+        ctx.fillStyle = "#fff";
+        ctx.shadowBlur = 10;
+        ctx.shadowColor = "#f9a501";
+        ctx.fill(new Path2D("M0 -32Q3 0 25 0Q3 3 0 32Q-3 3 -25 0Q-3 -3 0 -32"));
+        ctx.restore();
+      }
+    // Let the handle extend past the tray without changing the spray target.
+    nozzle.hidden = !held || step !== 1;
+    if (held) {
+      ctx.save();
+      const angle = reduce ? 0 : Math.sin(clock * 23) * 0.04;
+      if (step === 1) {
+        const facing = x > W - 290 ? -1 : 1;
+        nozzle.style.left = (100 * x) / W + "%";
+        nozzle.style.top = (100 * y) / H + "%";
+        nozzle.style.transform = `scaleX(${facing}) rotate(${angle}rad) translate(${(60 / 226) * 100}%, ${(35 / 226) * 100}%)`;
+        ctx.translate(x, y);
+        ctx.scale(facing, 1);
+        ctx.rotate(angle);
+        for (let i = 0; i < 14; i++) {
+          ctx.strokeStyle = "#f1fcff99";
+          ctx.lineWidth = 4;
+          ctx.beginPath();
+          ctx.moveTo(79 + i * 2, 102 - i * 3);
+          ctx.lineTo(Math.random() * 120 - 60, Math.random() * 95 - 50);
+          ctx.stroke();
+        }
+      } else {
+        ctx.translate(
+          Math.max(104, Math.min(W - 121, x)),
+          Math.max(110, Math.min(H - 115, y)),
+        );
+        ctx.rotate(angle);
+        ctx.drawImage(art.tools, step * 724, 0, 724, 724, -102, -110, 226, 226);
+      }
+      ctx.restore();
+    } else if (step < 3 && idle > 2.5 && progress > 0.7) {
+      ctx.strokeStyle = "#ffad23";
+      ctx.lineWidth = 6;
+      ctx.beginPath();
+      ctx.arc(
+        (hint % 110) * 10 + 5,
+        Math.floor(hint / 110) * 10 + 5,
+        34,
+        0,
+        Math.PI * 2,
+      );
+      ctx.stroke();
+    }
+  }
+  stage(canvas, W, H, pointer, (dt) => {
+    clock += dt;
+    idle += dt;
+    if (idle > 1.65 && idle <= 1.65 + dt)
+      el("#tip").textContent = copy.steps[step];
+    if (held && step === 1) {
+      stamp(x, y, 1 - Math.exp(-dt * 13));
+      feedback(1);
+    } else if (held && idle > 0.085) audio.stop();
+    if (scan && clock - lastScan > 0.075) inspect();
+    for (let i = particles.length - 1; i >= 0; i--) {
+      const p = particles[i];
+      p.t -= dt;
+      p.x += p.vx * dt;
+      p.y += p.vy * dt;
+      p.vy += (step === 1 ? 940 : 95) * dt;
+      if (p.t <= 0) particles.splice(i, 1);
+      dirty = true;
+    }
+    if (
+      dirty ||
+      (step === 3 && !reduce && clock - lastDraw > 0.033) ||
+      (idle > 2.5 && progress > 0.7 && lastDraw <= clock - idle + 2.5)
+    ) {
+      draw();
+      lastDraw = clock;
+      dirty = false;
+    }
+  });
+}

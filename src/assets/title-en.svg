@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 660 220" width="1320" height="440">
+<defs>
+<linearGradient id="ice" x2="0" y2="1"><stop stop-color="#fff"/><stop offset=".62" stop-color="#fff"/><stop offset="1" stop-color="#81e6ff"/></linearGradient>
+<linearGradient id="sun" x2="0" y2="1"><stop stop-color="#fffa79"/><stop offset=".55" stop-color="#ffdb14"/><stop offset="1" stop-color="#ffa009"/></linearGradient>
+<radialGradient id="foam"><stop stop-color="#e0ffff"/><stop offset="1" stop-color="#43bff8"/></radialGradient>
+<g id="word" font-family="Arial Rounded MT Bold,Arial Black,Arial,sans-serif" font-weight="900" font-size="103" letter-spacing="-4" stroke-linejoin="round">
+<text x="39" y="147" textLength="253" lengthAdjust="spacingAndGlyphs" fill="url(#ice)">Clean</text>
+<text x="304" y="147" textLength="314" lengthAdjust="spacingAndGlyphs" fill="url(#sun)">Master</text>
+</g>
+<g id="bubble"><circle r="21" fill="url(#foam)" stroke="white" stroke-width="5"/><ellipse cx="-7" cy="-9" rx="7" ry="4" fill="white" transform="rotate(-22)"/></g>
+<path id="star" d="M0 -24Q4 -5 21 0Q4 5 0 24Q-4 5 -21 0Q-4 -5 0 -24" fill="#ffdb14" stroke="white" stroke-width="5"/>
+</defs>
+<use xlink:href="#bubble" transform="translate(92 53)"/><use xlink:href="#bubble" transform="translate(133 39) scale(.55)"/>
+<use xlink:href="#bubble" transform="translate(610 142)"/><use xlink:href="#bubble" transform="translate(642 112) scale(.48)"/>
+<g transform="rotate(-2 330 110) skewX(-4) translate(7 0)">
+<use xlink:href="#word" y="5" stroke="white" stroke-width="46"/>
+<use xlink:href="#word" y="9" stroke="#00565e" stroke-width="30"/>
+<use xlink:href="#word" stroke="#008289" stroke-width="28"/>
+<use xlink:href="#word"/>
+</g>
+<use xlink:href="#star" transform="translate(578 49)"/><use xlink:href="#star" transform="translate(34 142) scale(.83)"/>
+</svg>
