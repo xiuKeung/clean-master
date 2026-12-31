@@ -133,7 +133,7 @@ const assert = require("node:assert/strict");
       await shot("collection");
       await p.tap("#collection button");
       await p.tap("#next");
-      await p.waitForSelector('main[data-level="' + ((level % 9) + 1) + '"]');
+      await p.waitForSelector('main[data-level="' + ((level % 50) + 1) + '"]');
       assert.equal(await pct(), 0);
     }
     await p.reload();

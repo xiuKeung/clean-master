@@ -1,3 +1,4 @@
+import { type NewLevel, albums, catalog, drawNew, isNew } from "./catalog";
 import { drawItem, materials, type Level } from "./workshop";
 import { mint } from "./coin";
 export const W = 1100,
@@ -33,12 +34,13 @@ export function bubble(c: C, x: number, y: number, r: number, soap = false) {
 }
 type Item = Exclude<Level, "keyboard">;
 type Assets = Record<
-  "shoe" | "otter" | "coast" | "treasures",
+  "shoe" | "otter" | "coast" | "treasures" | keyof typeof albums,
   HTMLImageElement
 >;
 export function cleanItem(art: Assets, kind: Item) {
   const base = layer();
-  if (kind === "coin") mint(base);
+  if (isNew(kind)) drawNew(base, art[catalog[kind].album], catalog[kind]);
+  else if (kind === "coin") mint(base);
   else if (kind === "otter") base.drawImage(art.otter, 52, 28, 996, 664);
   else if (kind === "shoe") {
     base.translate(W / 2, H / 2);
@@ -48,7 +50,7 @@ export function cleanItem(art: Assets, kind: Item) {
   } else drawItem(base, kind === "window" ? art.coast : art.treasures, kind);
   return base;
 }
-export function surfaces(art: Assets, kind: Item) {
+export function surfaces(art: Assets, kind: Exclude<Item, NewLevel>) {
   const base = cleanItem(art, kind),
     mud = layer(),
     foam = layer(),

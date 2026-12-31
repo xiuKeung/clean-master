@@ -1,3 +1,4 @@
+import { catalog, added } from "./catalog";
 import { selectLocale } from "mini-game-framework";
 import zhLogo from "./assets/title.webp";
 import enLogo from "./assets/title-en.svg";
@@ -19,6 +20,7 @@ const zh = {
     "海景窗",
     "调色盘",
     "发条机器人",
+    ...added.map((id) => catalog[id].names[0]),
   ],
   cabinet: "收藏柜",
   find: "找到藏起来的小金鱼",
@@ -161,6 +163,7 @@ const en: typeof zh = {
     "Sea view",
     "Paint palette",
     "Tin robot",
+    ...added.map((id) => catalog[id].names[1]),
   ],
   cabinet: "Collection",
   find: "Find the hidden fish",

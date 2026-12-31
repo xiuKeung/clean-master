@@ -1,3 +1,4 @@
+import { added } from "./catalog";
 export const levels = [
   "shoe",
   "keyboard",
@@ -8,6 +9,7 @@ export const levels = [
   "window",
   "palette",
   "robot",
+  ...added,
 ] as const;
 export type Level = (typeof levels)[number];
 type C = CanvasRenderingContext2D;

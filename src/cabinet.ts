@@ -1,3 +1,4 @@
+import { catalog, drawNew, isNew } from "./catalog";
 import { copy } from "./locale";
 import { levels, type Level } from "./workshop";
 import { cleanItem } from "./layers";
@@ -16,11 +17,13 @@ export const fishSpots = [
   [64, 60],
   [65, 36],
 ];
+const previews = new Map<Level, string>();
 export function showCabinet(
   dialog: HTMLDialogElement,
   art: Parameters<typeof cleanItem>[0],
   collected: Level[],
   fish: Level[],
+  current: Level,
 ) {
   dialog.innerHTML =
     '<form method="dialog"><h2>' +
@@ -38,20 +41,25 @@ export function showCabinet(
   levels.forEach((id, i) => {
     const slot = document.createElement("div");
     if (collected.includes(id)) {
-      const preview = document.createElement("canvas");
-      preview.width = 240;
-      preview.height = 156;
-      const c = preview.getContext("2d")!;
-      c.imageSmoothingQuality = "high";
-      c.drawImage(
-        id === "keyboard" ? board() : cleanItem(art, id).canvas,
-        0,
-        0,
-        240,
-        156,
-      );
+      if (!previews.has(id)) {
+        const preview = document.createElement("canvas");
+        preview.width = 240;
+        preview.height = 156;
+        const c = preview.getContext("2d")!;
+        c.imageSmoothingQuality = "high";
+        if (isNew(id)) {
+          c.scale(240 / 1100, 156 / 720);
+          drawNew(c, art[catalog[id].album], catalog[id]);
+        } else {
+          const item = id === "keyboard" ? board() : cleanItem(art, id).canvas;
+          c.drawImage(item, 0, 0, 240, 156);
+          item.width = 0;
+        }
+        previews.set(id, preview.toDataURL());
+        preview.width = 0;
+      }
       const img = new Image();
-      img.src = preview.toDataURL();
+      img.src = previews.get(id)!;
       img.alt = copy.levelNames[i];
       slot.append(img);
       if (fish.includes(id)) slot.insertAdjacentHTML("beforeend", fishIcon);
@@ -65,4 +73,5 @@ export function showCabinet(
     shelf.append(slot);
   });
   dialog.showModal();
+  shelf.children[levels.indexOf(current)]?.scrollIntoView({ block: "center" });
 }

@@ -1,3 +1,12 @@
+import {
+  albums,
+  catalog,
+  actions,
+  isNew,
+  translations,
+  type Tool,
+} from "./catalog";
+import { liftDebris, restore, applyPass, pose, type Pass } from "./restore";
 import treasures from "./assets/treasures.webp";
 import coast from "./assets/coast.webp";
 import workshop from "./assets/workshop.webp";
@@ -13,7 +22,7 @@ import { gleam } from "./coin";
 import otter from "./assets/otter.webp";
 import "./style.css";
 import { debug, images, runtime, stage, Scenes } from "mini-game-framework";
-import { surfaces, layer, bubble, disk, W, H } from "./layers";
+import { cleanItem, surfaces, layer, bubble, disk, W, H } from "./layers";
 import { Keyboard } from "./keyboard";
 import deskTools from "./assets/desk-tools.webp";
 import shoe from "./assets/shoe.webp";
@@ -31,6 +40,7 @@ const icon = (n: number) =>
 
 export async function mount(root: HTMLElement) {
   const art = await images({
+    ...albums,
     shoe,
     treasures,
     coast,
@@ -54,16 +64,24 @@ export async function mount(root: HTMLElement) {
   );
   scene.load(Number(new URL(location.href).searchParams.get("level")) - 1);
   const levelNumber = () => levels.indexOf(scene.level) + 1;
-  const controls = () => (scene.level === "shoe" ? copy : copy[scene.level]);
+  const controls = () =>
+    isNew(scene.level)
+      ? translations(scene.level, copy.change === "EN")
+      : scene.level === "shoe"
+        ? { ...copy, label: copy.shoe }
+        : copy[scene.level];
+  let passes: Pass[] = [],
+    countSteps = 3;
+  const toolAt = (n: number) => actions[passes[n].action][0];
   root.innerHTML = `
  <nav><button id="lang"></button><button id="sound"></button><button id="cabinet"><svg viewBox="0 0 24 24"><path d="M3 9h18v11H3zM3 9l3-5h12l3 5M3 13h7m4 0h7M10 12h4v4h-4z"/></svg></button><button id="reset" >${icon(2)}</button></nav>
  <header><img id="logo"><div class="meter"><span id="label"></span><div class="track"><div id="bar"></div></div><output>0%</output></div></header>
  <div class="tray"><button id="level"></button><canvas></canvas><div id="nozzle" aria-hidden="true" hidden></div><button id="fish" hidden>${fishIcon}</button></div>
  <footer><div id="tip" role="status"></div>
- <div id="tools">${copy.tools.map(() => '<div class="tool"><div class="icon"></div><span></span></div>').join("")}</div>
+ <div id="tools"></div>
  <div id="results" hidden><button id="again" hidden></button><button id="next"></button></div></footer>
  <dialog><form method="dialog"><h2></h2><button></button><button value="restart"></button></form></dialog>
- <dialog id="picker"><form method="dialog"><h2></h2>${levels.map((_, i) => '<button value="' + (i + 1) + '"></button>').join("")}<button value="cancel"></button></form></dialog><dialog id="collection"></dialog>`;
+ <dialog id="picker"><form method="dialog"><h2></h2><div class="choices">${levels.map((_, i) => '<button value="' + (i + 1) + '"></button>').join("")}</div><button value="cancel"></button></form></dialog><dialog id="collection"></dialog>`;
   const el = (id: string) => root.querySelector<HTMLElement>(id)!;
   const fish = el("#fish");
   let reveal = 0,
@@ -75,10 +93,11 @@ export async function mount(root: HTMLElement) {
       art,
       save.data.collected,
       save.data.fish,
+      scene.level,
     );
   };
   fish.onclick = () => {
-    if (step !== 3 || save.data.fish.includes(scene.level)) return;
+    if (step !== countSteps || save.data.fish.includes(scene.level)) return;
     save.set({ fish: [...save.data.fish, scene.level] });
     fish.hidden = true;
     el("#tip").textContent = copy.found;
@@ -98,19 +117,37 @@ export async function mount(root: HTMLElement) {
   const targets: number[] = [];
   function prepareSurface() {
     targets.length = 0;
+    for (const c of coats) c.canvas.width = 0;
     coats = [];
+    passes = [];
+    patches = [];
     shadow.clearRect(0, 0, W, H);
     if (scene.level === "keyboard") return;
-    const surface = surfaces(art, scene.level);
-    const { base, mud, foam, wet } = surface;
-    patches = surface.patches;
-    original = surface.original;
+    let base: CanvasRenderingContext2D;
+    if (isNew(scene.level)) {
+      base = cleanItem(art, scene.level);
+      original = base.getImageData(0, 0, W, H);
+      passes = restore(
+        catalog[scene.level],
+        base,
+        original,
+        levelNumber() * 1237,
+      );
+      coats = passes.map((p) => p.coat);
+    } else {
+      const surface = surfaces(art, scene.level);
+      base = surface.base;
+      original = surface.original;
+      patches = surface.patches;
+      coats = [surface.mud, surface.foam, surface.wet];
+    }
     shadow.save();
     shadow.shadowColor = "#12383499";
     shadow.shadowBlur = 32;
     shadow.shadowOffsetY = 30;
     shadow.drawImage(base.canvas, 0, 0);
     shadow.restore();
+    base.canvas.width = 0;
     if (scene.level === "shoe")
       for (const [x, y, r] of [
         [100, 295, 34],
@@ -124,7 +161,7 @@ export async function mount(root: HTMLElement) {
         [766, 590, 7],
       ])
         bubble(shadow, x, y, r);
-    coats = [mud, foam, wet];
+    if (passes.length) return;
     for (let i = 0; i < 110 * 72; i++) {
       if (
         original.data[
@@ -154,11 +191,40 @@ export async function mount(root: HTMLElement) {
 
   const reduce = matchMedia("(prefers-reduced-motion:reduce)").matches;
   let keyboard: Keyboard | undefined;
+  function setSprite(el: HTMLElement, tool: Tool) {
+    if (tool === "roller") {
+      el.style.backgroundImage = 'url("' + art.finale.src + '")';
+      el.style.backgroundSize = "300% 200%";
+      el.style.backgroundPosition = "100% 100%";
+      return;
+    }
+    const shoeIndex = ["brush", "jet", "towel"].indexOf(tool);
+    if (shoeIndex >= 0) return sprite(el, art.tools, shoeFrames[shoeIndex]);
+    const deskIndex = ["soft", "vac", "cloth"].indexOf(tool);
+    if (deskIndex >= 0) return sprite(el, art.deskTools, deskFrames[deskIndex]);
+    setExtra(
+      el,
+      art.workshop,
+      ["hammer", "blade", "knife", "paint"].indexOf(tool),
+    );
+  }
   function setLevel() {
     prepareSurface();
+    countSteps = passes.length || 3;
+    root.dataset.steps = String(countSteps);
+    root.dataset.album = isNew(scene.level) ? catalog[scene.level].album : "";
+    el("#tools").innerHTML = controls()
+      .tools.map(
+        (_, i) =>
+          '<div class="tool" data-step="' +
+          i +
+          '"><div class="icon"></div><span></span></div>',
+      )
+      .join("");
     const isKeyboard = scene.level === "keyboard";
     keyboard = isKeyboard ? new Keyboard(audio, reduce) : undefined;
     root.querySelectorAll<HTMLElement>(".icon").forEach((e, i) => {
+      if (passes.length) return setSprite(e, toolAt(i));
       const index = extraTool(scene.level, i);
       if (index >= 0) return setExtra(e, art.workshop, index);
       sprite(
@@ -209,20 +275,21 @@ export async function mount(root: HTMLElement) {
   }
   function translate() {
     el("#level").textContent =
-      "0" + levelNumber() + " · " + copy.levelNames[levelNumber() - 1] + " ▾";
+      String(levelNumber()).padStart(2, "0") +
+      " · " +
+      copy.levelNames[levelNumber() - 1] +
+      " ▾";
     el("#level").setAttribute("aria-label", copy.levelMenu);
     el("#next").textContent =
       levelNumber() === levels.length ? copy.back : copy.next + " ›";
     el("#picker h2").textContent = copy.levelMenu;
-    root
-      .querySelectorAll("#picker button")
-      .forEach(
-        (button, i) =>
-          (button.textContent =
-            i < levels.length
-              ? "0" + (i + 1) + " · " + copy.levelNames[i]
-              : copy.cancel),
-      );
+    root.querySelectorAll("#picker button").forEach((button, i) => {
+      button.setAttribute("aria-current", String(i + 1 === levelNumber()));
+      button.textContent =
+        i < levels.length
+          ? String(i + 1).padStart(2, "0") + " · " + copy.levelNames[i]
+          : copy.cancel;
+    });
     el("#lang").textContent = copy.change;
     el("#lang").setAttribute("aria-label", copy.changeLabel);
     el("#logo").setAttribute("src", copy.logo);
@@ -231,10 +298,7 @@ export async function mount(root: HTMLElement) {
     el("#cabinet").setAttribute("aria-label", copy.cabinet);
     fish.setAttribute("aria-label", copy.find);
     el("#reset").setAttribute("aria-label", copy.restart);
-    canvas.setAttribute(
-      "aria-label",
-      scene.level === "shoe" ? copy.shoe : copy[scene.level].label,
-    );
+    canvas.setAttribute("aria-label", controls().label);
     root
       .querySelectorAll(".tool span")
       .forEach((e, i) => (e.textContent = controls().tools[i]));
@@ -262,7 +326,10 @@ export async function mount(root: HTMLElement) {
     dirty = true;
   }
   function update() {
-    const value = Math.min(100, Math.floor(((step + progress) * 100) / 3));
+    const value = Math.min(
+      100,
+      Math.floor(((step + progress) * 100) / countSteps),
+    );
     el("#bar").style.width = value + "%";
     el("output").textContent = value + "%";
   }
@@ -270,38 +337,47 @@ export async function mount(root: HTMLElement) {
     stop();
     step = s;
     special = extraTool(scene.level, s);
-    reveal = s === 3 && !reduce ? 1.55 : 0;
+    reveal = s === countSteps && !reduce ? 1.55 : 0;
     fish.hidden = true;
-    const [fx, fy] = fishSpots[levelNumber() - 1];
+    const [fx, fy] = fishSpots[levelNumber() - 1] ?? [
+      levelNumber() % 2 ? 62 : 38,
+      levelNumber() % 3 ? 37 : 65,
+    ];
     fish.style.left = fx + "%";
     fish.style.top = fy + "%";
     keyboard?.start(s);
     nextDustPulse = 0;
     toolOverlay.hidden = true;
-    if (special >= 0) {
+    if (passes[s]) {
+      for (const spot of passes[s].spots) spot.lifted = undefined;
+      targets.length = 0;
+      targets.push(...passes[s].targets);
+      setSprite(toolOverlay, toolAt(s));
+      toolOverlay.style.width = 22600 / W + "%";
+    } else if (special >= 0) {
       setExtra(toolOverlay, art.workshop, special);
       toolOverlay.style.width = 24000 / W + "%";
     } else if (scene.level === "otter" && s === 2) {
       sprite(toolOverlay, art.deskTools, deskFrames[0]);
       toolOverlay.style.width = 20500 / W + "%";
-    } else if (keyboard && s < 3) {
+    } else if (keyboard && s < countSteps) {
       sprite(toolOverlay, art.deskTools, deskFrames[s]);
       toolOverlay.style.width = (100 * (s === 2 ? 194 : 205)) / W + "%";
     } else if (!keyboard && s === 1) {
       sprite(toolOverlay, art.tools, shoeFrames[1]);
       toolOverlay.style.width = (226 / W) * 100 + "%";
     }
-    el("#results").hidden = s !== 3;
+    el("#results").hidden = s !== countSteps;
     idle = progress = 0;
     scan = false;
     particles.length = 0;
-    scene.go(s === 3 ? "done" : "playing");
+    scene.go(s === countSteps ? "done" : "playing");
     mask.fillStyle = "#fff";
     mask.fillRect(0, 0, 110, 72);
     overlay.clearRect(0, 0, W, H);
-    if (!keyboard && s < 3) overlay.drawImage(coats[s].canvas, 0, 0);
-    el("#tools").hidden = s === 3;
-    el("#again").hidden = s !== 3;
+    if (!keyboard && s < countSteps) overlay.drawImage(coats[s].canvas, 0, 0);
+    el("#tools").hidden = s === countSteps;
+    el("#again").hidden = s !== countSteps;
     root
       .querySelectorAll(".tool")
       .forEach(
@@ -319,7 +395,7 @@ export async function mount(root: HTMLElement) {
   }
   el("#reset").onclick = () => {
     stop();
-    if (step === 3 || (!progress && !step)) reset();
+    if (step === countSteps || (!progress && !step)) reset();
     else {
       dialog.returnValue = "";
       dialog.showModal();
@@ -344,6 +420,9 @@ export async function mount(root: HTMLElement) {
     stop();
     picker.returnValue = "";
     picker.showModal();
+    picker
+      .querySelector<HTMLElement>('button[value="' + levelNumber() + '"]')
+      ?.scrollIntoView({ block: "center" });
   };
   picker.onclose = () => {
     const selection = picker.returnValue;
@@ -353,13 +432,14 @@ export async function mount(root: HTMLElement) {
     )
       jump(Number(selection));
   };
-  root.querySelectorAll(".tool").forEach((tool, i) =>
-    tool.addEventListener("click", () => {
-      el("#tip").textContent =
-        i === step ? controls().steps[step] : i > step ? copy.wait : copy.done;
-      idle = 0;
-    }),
-  );
+  el("#tools").onclick = (event) => {
+    const button = (event.target as HTMLElement).closest<HTMLElement>(".tool");
+    if (!button) return;
+    const i = Number(button.dataset.step);
+    el("#tip").textContent =
+      i === step ? controls().steps[step] : i > step ? copy.wait : copy.done;
+    idle = 0;
+  };
   begin(0);
   if (import.meta.env.DEV)
     debug({
@@ -395,7 +475,7 @@ export async function mount(root: HTMLElement) {
     if (progress >= 1) {
       platform.vibrate(22);
       audio.pop(620 + step * 180, 0.12, 0.28);
-      if (step === 2) {
+      if (step === countSteps - 1) {
         save.set({
           wins: save.data.wins + 1,
           collected: [...new Set([...save.data.collected, scene.level])],
@@ -507,6 +587,43 @@ export async function mount(root: HTMLElement) {
           (px - x) / count,
           (py - y) / count,
         );
+    } else if (passes[step]) {
+      const angle = Math.atan2(py - y, px - x),
+        turn =
+          lastAngle === undefined ? 0 : Math.abs(Math.sin(angle - lastAngle));
+      if (dist) lastAngle = angle;
+      for (let j = 1; j <= count; j++) {
+        if (
+          applyPass(
+            mask,
+            passes[step],
+            x + ((px - x) * j) / count,
+            y + ((py - y) * j) / count,
+            (px - x) / count,
+            (py - y) / count,
+            0,
+            turn,
+          )
+        )
+          scan = true;
+      }
+      if (
+        dist &&
+        original.data[4 * (Math.floor(py) * W + Math.floor(px)) + 3]
+      ) {
+        const tool = toolAt(step);
+        audio.texture(
+          tool === "jet"
+            ? 3200
+            : tool === "vac"
+              ? 330
+              : tool === "soft"
+                ? 1700
+                : 790,
+          Math.min(0.24, dist / 90),
+          1.1,
+        );
+      }
     } else if ((step !== 1 || special >= 0) && dist > 0) {
       let friction = step ? 49 : 115;
       if (step === 2 && scene.level === "otter") friction = px > x ? 29 : 80;
@@ -529,13 +646,24 @@ export async function mount(root: HTMLElement) {
     y = py;
     idle = 0;
     dirty = true;
-    if (!keyboard && step !== 1 && dist && special < 0) feedback(dist / 24);
+    if (!passes.length && !keyboard && step !== 1 && dist && special < 0)
+      feedback(dist / 24);
+  }
+  function spray() {
+    for (let i = 0; i < 14; i++) {
+      ctx.strokeStyle = "#f1fcff99";
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(79 + i * 2, 102 - i * 3);
+      ctx.lineTo(Math.random() * 120 - 60, Math.random() * 95 - 50);
+      ctx.stroke();
+    }
   }
   function draw() {
     ctx.clearRect(0, 0, W, H);
     if (keyboard) keyboard.draw(ctx, step, compare, idle);
     else drawSurface();
-    if (step === 3 && reveal > 0 && !compare) {
+    if (step === countSteps && reveal > 0 && !compare) {
       const t = Math.min(1, reveal / 1.3);
       const split = W * t * t * (3 - 2 * t);
       ctx.save();
@@ -549,7 +677,7 @@ export async function mount(root: HTMLElement) {
       ctx.fillRect(W - split - 3, 30, 6, H - 60);
     }
     fish.hidden =
-      step !== 3 ||
+      step !== countSteps ||
       compare ||
       reveal > 0 ||
       save.data.fish.includes(scene.level);
@@ -558,9 +686,9 @@ export async function mount(root: HTMLElement) {
       if (scene.level === "coin" && !compare && !reduce && step >= 2)
         gleam(ctx, step === 2 ? progress : (idle * 0.52) % 1);
       if (compare) ctx.drawImage(coats[0].canvas, 0, 0);
-      else if (step < 3) {
+      else if (step < countSteps) {
         // Fade between adjacent material states using one shared low-resolution coverage map.
-        if (step < 2) {
+        if (step < countSteps - 1) {
           overlay.clearRect(0, 0, W, H);
           overlay.drawImage(coats[step + 1].canvas, 0, 0);
           overlay.globalCompositeOperation = "destination-out";
@@ -589,7 +717,7 @@ export async function mount(root: HTMLElement) {
       else bubble(ctx, p.x, p.y, p.r, step === 0);
     }
     ctx.globalAlpha = 1;
-    if (step === 3 && !compare && reveal <= 0)
+    if (step === countSteps && !compare && reveal <= 0)
       for (const [a, b] of [
         [240, 340],
         [820, 170],
@@ -606,13 +734,41 @@ export async function mount(root: HTMLElement) {
         ctx.fill(new Path2D("M0 -32Q3 0 25 0Q3 3 0 32Q-3 3 -25 0Q-3 -3 0 -32"));
         ctx.restore();
       }
+    if (!reduce && passes[step]) liftDebris(ctx, passes[step], x, y);
     // Overlay tools can extend past the tray without moving the contact point.
     const fluff = scene.level === "otter" && step === 2;
     toolOverlay.hidden =
-      !held || (!keyboard && step !== 1 && !fluff && special < 0);
+      !held ||
+      (!passes.length && !keyboard && step !== 1 && !fluff && special < 0);
     if (!toolOverlay.hidden) {
       toolOverlay.style.left = (100 * x) / W + "%";
       toolOverlay.style.top = (100 * y) / H + "%";
+    }
+    if (held && passes[step]) {
+      const tool = toolAt(step),
+        [a, b] = pose(tool);
+      const lean = reduce
+        ? 0
+        : tool === "hammer"
+          ? Math.sin(idle * 25) * 0.16 * Math.exp(-idle * 9)
+          : tool === "brush"
+            ? 0.045 * Math.sin(clock * 23)
+            : 0;
+      toolOverlay.style.transform =
+        "rotate(" +
+        lean +
+        "rad) translate(" +
+        -100 * a +
+        "%," +
+        -100 * b +
+        "%)";
+      if (tool === "jet") {
+        ctx.save();
+        ctx.translate(x, y);
+        spray();
+        ctx.restore();
+      }
+      return;
     }
     if (special >= 0 && held) {
       const { tx, ty } = extraTools[special];
@@ -641,14 +797,7 @@ export async function mount(root: HTMLElement) {
         toolOverlay.style.transform = `rotate(${angle}rad) translate(${(60 / 226) * 100}%, ${(35 / 226) * 100}%)`;
         ctx.translate(x, y);
         ctx.rotate(angle);
-        for (let i = 0; i < 14; i++) {
-          ctx.strokeStyle = "#f1fcff99";
-          ctx.lineWidth = 4;
-          ctx.beginPath();
-          ctx.moveTo(79 + i * 2, 102 - i * 3);
-          ctx.lineTo(Math.random() * 120 - 60, Math.random() * 95 - 50);
-          ctx.stroke();
-        }
+        spray();
       } else {
         ctx.translate(
           Math.max(104, Math.min(W - 121, x)),
@@ -670,7 +819,7 @@ export async function mount(root: HTMLElement) {
         );
       }
       ctx.restore();
-    } else if (step < 3 && idle > 2.5 && progress > 0.7) {
+    } else if (step < countSteps && idle > 2.5 && progress > 0.7) {
       ctx.strokeStyle = "#ffad23";
       ctx.lineWidth = 6;
       ctx.beginPath();
@@ -693,7 +842,7 @@ export async function mount(root: HTMLElement) {
     idle += dt;
     if (idle > 1.65 && idle <= 1.65 + dt)
       el("#tip").textContent = controls().steps[step];
-    if (keyboard && step < 3) {
+    if (keyboard && step < countSteps) {
       if (held || idle < 0.65 || dirty) {
         const previous = progress;
         progress = keyboard.tick(dt, step, held, x, y);
@@ -712,10 +861,21 @@ export async function mount(root: HTMLElement) {
         finishProgress();
       }
       if (held && step !== 1 && idle > 0.085) audio.stop();
+    } else if (held && passes[step]) {
+      if (applyPass(mask, passes[step], x, y, 0, 0, dt, 0)) dirty = scan = true;
+      if (idle > 0.085) audio.stop();
     } else if (held && step === 1 && special < 0) {
       stamp(x, y, 1 - Math.exp(-dt * (scene.level === "car" ? 28 : 13)));
       feedback(1);
     } else if (held && idle > 0.085) audio.stop();
+    if (!reduce && passes[step]) {
+      for (const p of passes[step].spots) {
+        if (p.lifted !== undefined && p.lifted < 1) {
+          p.lifted += dt * 4;
+          dirty = true;
+        }
+      }
+    }
     if (scan && clock - lastScan > 0.075) inspect();
     for (let i = particles.length - 1; i >= 0; i--) {
       const p = particles[i];
@@ -728,7 +888,7 @@ export async function mount(root: HTMLElement) {
     }
     if (
       dirty ||
-      (step === 3 && !reduce && clock - lastDraw > 0.033) ||
+      (step === countSteps && !reduce && clock - lastDraw > 0.033) ||
       (idle > 2.5 && progress > 0.7 && lastDraw <= clock - idle + 2.5)
     ) {
       draw();
