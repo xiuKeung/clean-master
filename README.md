@@ -12,7 +12,7 @@
 
 ## 游戏目录
 
-- main.ts 负责启动。src/index.ts 实现交互和流程，src/layers.ts 生成材质，src/assets 存放美术，src/style.css 负责界面。
+- src/main.ts 负责启动。src/index.ts 实现交互和流程，src/layers.ts 生成材质，src/assets 存放美术，src/style.css 负责界面。
 - 游戏通过 npm 本地依赖引用 `vendor/mini-game-framework`，其中只有框架 0.1.0 的 JavaScript 和类型声明。单独克隆游戏即可构建。
 - 如需联调独立框架源码，将框架放在游戏目录的 `../../GameFramework`，执行 `npm run dev -- --mode framework`。更新发布依赖时，在框架目录运行 `npm run build`，用其 dist 内容更新 vendor 中的 JS 和类型声明，保留包清单。
 - 发布时只需上传游戏 dist 的内容，目标服务器无需安装框架和 Node.js。
@@ -26,3 +26,7 @@ Android Chrome 和 iPhone Safari 上检查单手握持、耳机下刷洗音量�
 ## 双语发布
 
 同一份 H5 包支持 ?lang=en 和 ?lang=zh。URL 指定的语言优先，否则读取玩家上次手选的语言，首次进入按浏览器语言选择，非中文默认英文。切换不重置关卡。语言匹配由框架提供，文案和标题资源在 src/locale.ts。
+
+## GitHub Pages
+
+当前采用 main 分支根目录发布。修改源码后运行 `npm run pages`，将根目录 index.html、web 目录的变化与源码一起提交，再推送 main。无需上传压缩包或 dist。开发入口为 src/index.html，请勿手改根目录的构建产物。

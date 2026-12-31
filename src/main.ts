@@ -1,5 +1,5 @@
-import { mount } from "./src";
-import { copy } from "./src/locale";
+import { mount } from "./index";
+import { copy } from "./locale";
 const root = document.querySelector("main")!;
 root.textContent = copy.loading;
 mount(root).catch((e) => {
