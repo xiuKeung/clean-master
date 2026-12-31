@@ -18,11 +18,13 @@ const assert = require("node:assert/strict");
     await page.waitForSelector("canvas");
     assert.equal(await page.title(), "Clean Master");
     await page.tap("#lang");
+    await page.locator("#logo").evaluate((img) => img.decode());
     assert.equal(await page.title(), "万物清洁大师");
     await page.reload();
     await page.waitForSelector("canvas");
     assert.equal(await page.title(), "万物清洁大师");
     await page.tap("#lang");
+    await page.locator("#logo").evaluate((img) => img.decode());
     const shot = (n) => page.screenshot({ path: "artifacts/en" + n + ".png" });
     for (const [width, height] of [
       [1280, 800],
@@ -53,8 +55,10 @@ const assert = require("node:assert/strict");
     assert.ok((await pct()) > 0);
     const savedProgress = await pct();
     await page.tap("#lang");
+    await page.locator("#logo").evaluate((img) => img.decode());
     assert.equal(await pct(), savedProgress);
     await page.tap("#lang");
+    await page.locator("#logo").evaluate((img) => img.decode());
     await page.tap("#reset");
     assert.equal(await page.textContent("dialog h2"), "Start over?");
     await page.tap("button[value=restart]");
