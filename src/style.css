@@ -584,3 +584,111 @@ dialog button:last-child {
     margin: 3px;
   }
 }
+#picker,
+#collection {
+  max-height: 90dvh;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y;
+}
+#picker {
+  padding: 12px 25px;
+}
+#picker h2 {
+  margin: 0.35em 0;
+}
+#picker button {
+  padding: clamp(6px, 1.25dvh, 12px) 16px;
+  margin: 3px;
+}
+#collection {
+  width: min(94vw, 480px);
+  padding: 14px 12px;
+  background: linear-gradient(#f4fffe, #bcf3ed);
+  color: #075c62;
+}
+#collection h2 {
+  margin: 5px 0 12px;
+  font-size: clamp(19px, 4dvh, 25px);
+}
+#collection p {
+  margin: 12px 0 6px;
+  font-size: 13px;
+}
+#collection button {
+  background: #087b80;
+  color: white;
+  padding: 9px 26px;
+}
+.shelves {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 12px 6px;
+}
+.shelves div {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  border-radius: 16px 16px 6px 6px;
+  background: linear-gradient(#87d7cf, #f1fffa);
+  box-shadow:
+    inset 0 4px 5px #18878144,
+    0 4px #ffe4b0,
+    0 7px #cf9358;
+  padding: 5px 2px;
+  font-size: clamp(11px, 3vw, 14px);
+}
+.shelves img,
+.shelves b {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  aspect-ratio: 240/156;
+  color: #449a97;
+  font-size: 26px;
+  filter: drop-shadow(0 3px 2px #165e6236);
+}
+.shelves svg {
+  position: absolute;
+  right: -2px;
+  top: -5px;
+  width: 26px;
+  filter: drop-shadow(0 2px 1px #c17633);
+}
+#fish {
+  position: absolute;
+  transform: translate(-50%, -50%);
+  width: 44px;
+  height: 44px;
+  background: transparent;
+  display: grid;
+  place-items: center;
+  padding: 0;
+}
+#fish svg {
+  width: 65%;
+  filter: drop-shadow(0 1px 3px #995500);
+}
+@media (prefers-reduced-motion: no-preference) {
+  #fish svg {
+    animation: swim 2.4s ease-in-out infinite alternate;
+  }
+}
+@keyframes swim {
+  from {
+    transform: translate(-5px, 2px) rotate(7deg);
+  }
+  to {
+    transform: translate(6px, -4px) rotate(-8deg);
+  }
+}
+[data-level="5"] .tray:after,
+[data-level="8"] .tray:after {
+  background: radial-gradient(ellipse, #fff6e7, #f6dbb2);
+}
+[data-level="6"] .tray:after,
+[data-level="9"] .tray:after {
+  background: radial-gradient(ellipse, #fff7ff, #d9cef3);
+}

@@ -19,7 +19,7 @@
 - 如需联调独立框架源码，将框架放在游戏目录的 `../../GameFramework`，执行 `npm run dev -- --mode framework`。更新发布依赖时，在框架目录运行 `npm run build`，用其 dist 内容更新 vendor 中的 JS 和类型声明，保留包清单。
 - 发布时只需上传游戏 dist 的内容，目标服务器无需安装框架和 Node.js。
 
-开发时可在控制台使用 window.__gameDemoDebug.state() 查看关卡和进度，restart() 重开。发布版移除此入口。存档含静音偏好和完成次数，不保存进行中的笔迹。当前没有原生应用包或商业 SDK。
+开发时可在控制台使用 window.__gameDemoDebug.state() 查看关卡和进度，restart() 重开。发布版移除此入口。存档含静音偏好、完成次数和收藏记录，不保存进行中的笔迹。当前没有原生应用包或商业 SDK。
 
 ## 真机待验
 
@@ -39,4 +39,12 @@ Android Chrome 和 iPhone Safari 上检查单手握持、耳机下刷洗音量�
 
 开发服务启动后用 `node tests/keyboard.cjs` 检查中英文界面、移动端尺寸、关卡切换与第二关通关重玩。
 
-第三关 `?level=3` 刷掉硬币铜绿，冲水后打圈抛光。第四关 `?level=4` 洗净毛绒水獭，最后从头到尾梳毛。打圈和顺毛能加快进度，普通滑动也能完成。第四关通关后可回到第一关。所有工具保持原朝向。开发服务运行时用 `node tests/collectibles.cjs` 验证两关。
+第三关 `?level=3` 刷掉硬币铜绿，冲水后打圈抛光。第四关 `?level=4` 洗净毛绒水獭，最后从头到尾梳毛。打圈和顺毛能加快进度，普通滑动也能完成。第四关通关后进入第五关。所有工具保持原朝向。开发服务运行时用 `node tests/collectibles.cjs` 验证两关。
+
+## 第五至九关与收藏
+
+用 `?level=5` 到 `?level=9` 直接试玩玩具汽车、海蓝宝石、海景窗、调色盘和发条机器人。点击托盘上方的关名可在原文字菜单中切换，最后一关完成后可回到第一关。
+
+完成时自动展示清洁前后对比，按住可以再看原样。系统开启减少动态效果时跳过自动播放。点击物品上的小金鱼可收集彩蛋，顶部宝箱可查看收藏。每关物件和小鱼各计一次，不影响重玩和选关。沿用本地存档 `mini:clean-master:v1`，增加 `collected` 和 `fish` 两组关卡 ID，旧的总通关数不用于推测收藏。记录只在当前浏览器和站点下可用。
+
+开发服务开启时运行 `npm run playtest`、`node tests/keyboard.cjs`、`node tests/collectibles.cjs`。最后一个脚本默认验证第 3–9 关，指定 `LEVELS=6,8 node tests/collectibles.cjs` 可单独测试敲石和剥颜料。

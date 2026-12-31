@@ -1,3 +1,4 @@
+import { drawItem, materials, type Level } from "./workshop";
 import { mint } from "./coin";
 export const W = 1100,
   H = 720;
@@ -30,22 +31,28 @@ export function bubble(c: C, x: number, y: number, r: number, soap = false) {
   disk(c, x - r * 0.31, y - r * 0.4, r * 0.21, "#fff");
   disk(c, x + r * 0.28, y + r * 0.56, r * 0.1, "#fffc");
 }
-export function surfaces(
-  image: HTMLImageElement,
-  kind: "shoe" | "coin" | "otter",
-) {
-  const base = layer(),
+type Item = Exclude<Level, "keyboard">;
+type Assets = Record<
+  "shoe" | "otter" | "coast" | "treasures",
+  HTMLImageElement
+>;
+export function cleanItem(art: Assets, kind: Item) {
+  const base = layer();
+  if (kind === "coin") mint(base);
+  else if (kind === "otter") base.drawImage(art.otter, 52, 28, 996, 664);
+  else if (kind === "shoe") {
+    base.translate(W / 2, H / 2);
+    base.rotate(-0.245);
+    base.drawImage(art.shoe, -449, -230, 898, 460);
+    base.resetTransform();
+  } else drawItem(base, kind === "window" ? art.coast : art.treasures, kind);
+  return base;
+}
+export function surfaces(art: Assets, kind: Item) {
+  const base = cleanItem(art, kind),
     mud = layer(),
     foam = layer(),
     wet = layer();
-  if (kind === "coin") mint(base);
-  else if (kind === "otter") base.drawImage(image, 52, 28, 996, 664);
-  else {
-    base.translate(W / 2, H / 2);
-    base.rotate(-0.245);
-    base.drawImage(image, -449, -230, 898, 460);
-    base.resetTransform();
-  }
   const original = base.getImageData(0, 0, W, H);
   // Same splatter field for every replay and comparison.
   let seed = 311;
@@ -149,10 +156,11 @@ export function surfaces(
     wet.fillStyle = "#775e4f8a";
     wet.fillRect(0, 0, W, H);
   }
+  const patches = materials(kind, base, mud, foam, wet, rand);
   for (const c of [foam, wet, mud]) {
     c.globalCompositeOperation = "destination-in";
     c.drawImage(base.canvas, 0, 0);
     c.globalCompositeOperation = "source-over";
   }
-  return { base, mud, foam, wet, original };
+  return { base, mud, foam, wet, original, patches };
 }

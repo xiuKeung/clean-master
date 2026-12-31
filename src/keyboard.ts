@@ -80,7 +80,7 @@ function cap(c: C, k: (typeof keys)[number], depth = 0) {
     c.restore();
   } else c.fillText(k.text, k.x, y + 32);
 }
-function board() {
+export function board() {
   const c = layer(false);
   c.shadowColor = "#3b255766";
   c.shadowBlur = 32;
