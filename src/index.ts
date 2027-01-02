@@ -1,15 +1,6 @@
-import {
-  albums,
-  catalog,
-  actions,
-  isNew,
-  translations,
-  type Tool,
-} from "./catalog";
+import { art, enter, preloadNext } from "./resources";
+import { catalog, actions, isNew, translations, type Tool } from "./catalog";
 import { liftDebris, restore, applyPass, pose, type Pass } from "./restore";
-import treasures from "./assets/treasures.webp";
-import coast from "./assets/coast.webp";
-import workshop from "./assets/workshop.webp";
 import {
   levels,
   type Level,
@@ -19,16 +10,11 @@ import {
 } from "./workshop";
 import { showCabinet, fishIcon, fishSpots } from "./cabinet";
 import { gleam } from "./coin";
-import otter from "./assets/otter.webp";
 import "./style.css";
-import { debug, images, runtime, stage, Scenes } from "mini-game-framework";
+import { debug, runtime, stage, Scenes } from "mini-game-framework";
 import { cleanItem, surfaces, layer, bubble, disk, W, H } from "./layers";
 import { Keyboard } from "./keyboard";
-import deskTools from "./assets/desk-tools.webp";
-import shoe from "./assets/shoe.webp";
-import tools from "./assets/tools.webp";
 import { copy, switchLanguage } from "./locale";
-import tiles from "./assets/tiles.webp";
 
 const paths = [
   "M3 9h4l5-5v16l-5-5H3z M16 8q4 4 0 8 M19 5q7 7 0 14",
@@ -39,18 +25,6 @@ const icon = (n: number) =>
   '<svg viewBox="0 0 24 24"><path d="' + paths[n] + '"/></svg>';
 
 export async function mount(root: HTMLElement) {
-  const art = await images({
-    ...albums,
-    shoe,
-    treasures,
-    coast,
-    workshop,
-    otter,
-    deskTools,
-    tools,
-    title: copy.logo,
-    tiles,
-  });
   const { audio, save, platform } = runtime("clean-master:v1", {
     muted: false,
     wins: 0,
@@ -63,6 +37,7 @@ export async function mount(root: HTMLElement) {
     "playing",
   );
   scene.load(Number(new URL(location.href).searchParams.get("level")) - 1);
+  await enter(scene.level, true);
   const levelNumber = () => levels.indexOf(scene.level) + 1;
   const controls = () =>
     isNew(scene.level)
@@ -193,18 +168,19 @@ export async function mount(root: HTMLElement) {
   let keyboard: Keyboard | undefined;
   function setSprite(el: HTMLElement, tool: Tool) {
     if (tool === "roller") {
-      el.style.backgroundImage = 'url("' + art.finale.src + '")';
+      el.style.backgroundImage = 'url("' + art("finale").src + '")';
       el.style.backgroundSize = "300% 200%";
       el.style.backgroundPosition = "100% 100%";
       return;
     }
     const shoeIndex = ["brush", "jet", "towel"].indexOf(tool);
-    if (shoeIndex >= 0) return sprite(el, art.tools, shoeFrames[shoeIndex]);
+    if (shoeIndex >= 0) return sprite(el, art("tools"), shoeFrames[shoeIndex]);
     const deskIndex = ["soft", "vac", "cloth"].indexOf(tool);
-    if (deskIndex >= 0) return sprite(el, art.deskTools, deskFrames[deskIndex]);
+    if (deskIndex >= 0)
+      return sprite(el, art("deskTools"), deskFrames[deskIndex]);
     setExtra(
       el,
-      art.workshop,
+      art("workshop"),
       ["hammer", "blade", "knife", "paint"].indexOf(tool),
     );
   }
@@ -226,12 +202,12 @@ export async function mount(root: HTMLElement) {
     root.querySelectorAll<HTMLElement>(".icon").forEach((e, i) => {
       if (passes.length) return setSprite(e, toolAt(i));
       const index = extraTool(scene.level, i);
-      if (index >= 0) return setExtra(e, art.workshop, index);
+      if (index >= 0) return setExtra(e, art("workshop"), index);
       sprite(
         e,
         isKeyboard || (scene.level === "otter" && i === 2)
-          ? art.deskTools
-          : art.tools,
+          ? art("deskTools")
+          : art("tools"),
         scene.level === "otter" && i === 2
           ? deskFrames[0]
           : (isKeyboard ? deskFrames : shoeFrames)[i],
@@ -355,16 +331,16 @@ export async function mount(root: HTMLElement) {
       setSprite(toolOverlay, toolAt(s));
       toolOverlay.style.width = 22600 / W + "%";
     } else if (special >= 0) {
-      setExtra(toolOverlay, art.workshop, special);
+      setExtra(toolOverlay, art("workshop"), special);
       toolOverlay.style.width = 24000 / W + "%";
     } else if (scene.level === "otter" && s === 2) {
-      sprite(toolOverlay, art.deskTools, deskFrames[0]);
+      sprite(toolOverlay, art("deskTools"), deskFrames[0]);
       toolOverlay.style.width = 20500 / W + "%";
     } else if (keyboard && s < countSteps) {
-      sprite(toolOverlay, art.deskTools, deskFrames[s]);
+      sprite(toolOverlay, art("deskTools"), deskFrames[s]);
       toolOverlay.style.width = (100 * (s === 2 ? 194 : 205)) / W + "%";
     } else if (!keyboard && s === 1) {
-      sprite(toolOverlay, art.tools, shoeFrames[1]);
+      sprite(toolOverlay, art("tools"), shoeFrames[1]);
       toolOverlay.style.width = (226 / W) * 100 + "%";
     }
     el("#results").hidden = s !== countSteps;
@@ -405,14 +381,18 @@ export async function mount(root: HTMLElement) {
     if (dialog.returnValue === "restart") reset();
   };
   el("#again").onclick = reset;
-  function jump(level: number) {
-    if (!scene.load(level - 1)) return;
+  async function jump(level: number) {
+    stop();
+    const target = levels[level - 1];
+    if (!target || !(await enter(target))) return;
+    scene.load(level - 1);
     setLevel();
     translate();
     begin(0);
     const url = new URL(location.href);
     url.searchParams.set("level", String(level));
     history.replaceState(history.state, "", url);
+    preloadNext(level - 1);
   }
   el("#next").onclick = () => jump((levelNumber() % levels.length) + 1);
   const picker = root.querySelector<HTMLDialogElement>("#picker")!;
@@ -441,6 +421,7 @@ export async function mount(root: HTMLElement) {
     idle = 0;
   };
   begin(0);
+  preloadNext(levelNumber() - 1);
   if (import.meta.env.DEV)
     debug({
       state: () => ({
@@ -805,13 +786,13 @@ export async function mount(root: HTMLElement) {
         );
         ctx.rotate(angle);
         const [sx, width] = shoeFrames[step];
-        const height = (226 * art.tools.height) / width;
+        const height = (226 * art("tools").height) / width;
         ctx.drawImage(
-          art.tools,
+          art("tools"),
           sx,
           0,
           width,
-          art.tools.height,
+          art("tools").height,
           -102,
           3 - height / 2,
           226,

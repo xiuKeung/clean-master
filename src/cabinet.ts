@@ -1,3 +1,4 @@
+import { previewReady } from "./resources";
 import { catalog, drawNew, isNew } from "./catalog";
 import { copy } from "./locale";
 import { levels, type Level } from "./workshop";
@@ -38,28 +39,53 @@ export function showCabinet(
   dialog.querySelector("p")!.textContent =
     copy.fish + " " + fish.length + "/" + levels.length + " · " + copy.find;
   const shelf = dialog.querySelector(".shelves")!;
+  const observer = new IntersectionObserver(
+    (entries) => {
+      for (const entry of entries)
+        if (entry.isIntersecting) {
+          observer.unobserve(entry.target);
+          const img = entry.target as HTMLImageElement;
+          const id = levels[Number(img.dataset.index)];
+          previewReady(id)
+            .then(() => {
+              if (!img.isConnected) return;
+              img.src = thumbnail(id);
+            })
+            .catch(() => {
+              img.alt = "…";
+            });
+        }
+    },
+    { root: shelf, rootMargin: "120px" },
+  );
+  dialog.onclose = () => observer.disconnect();
+  function thumbnail(id: Level) {
+    if (!previews.has(id)) {
+      const preview = document.createElement("canvas");
+      preview.width = 240;
+      preview.height = 156;
+      const c = preview.getContext("2d")!;
+      c.imageSmoothingQuality = "high";
+      if (isNew(id)) {
+        c.scale(240 / 1100, 156 / 720);
+        drawNew(c, art(catalog[id].album), catalog[id]);
+      } else {
+        const item = id === "keyboard" ? board() : cleanItem(art, id).canvas;
+        c.drawImage(item, 0, 0, 240, 156);
+        item.width = 0;
+      }
+      previews.set(id, preview.toDataURL());
+      preview.width = 0;
+    }
+    return previews.get(id)!;
+  }
   levels.forEach((id, i) => {
     const slot = document.createElement("div");
     if (collected.includes(id)) {
-      if (!previews.has(id)) {
-        const preview = document.createElement("canvas");
-        preview.width = 240;
-        preview.height = 156;
-        const c = preview.getContext("2d")!;
-        c.imageSmoothingQuality = "high";
-        if (isNew(id)) {
-          c.scale(240 / 1100, 156 / 720);
-          drawNew(c, art[catalog[id].album], catalog[id]);
-        } else {
-          const item = id === "keyboard" ? board() : cleanItem(art, id).canvas;
-          c.drawImage(item, 0, 0, 240, 156);
-          item.width = 0;
-        }
-        previews.set(id, preview.toDataURL());
-        preview.width = 0;
-      }
       const img = new Image();
-      img.src = previews.get(id)!;
+      img.dataset.index = String(i);
+      if (previews.has(id)) img.src = previews.get(id)!;
+      else observer.observe(img);
       img.alt = copy.levelNames[i];
       slot.append(img);
       if (fish.includes(id)) slot.insertAdjacentHTML("beforeend", fishIcon);

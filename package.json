@@ -8,7 +8,7 @@
     "test": "tsc --noEmit",
     "playtest": "node tests/play.cjs",
     "pages": "tsc --noEmit && vite build --mode pages && node scripts/pages.mjs",
-    "test:browser": "node tests/layout.cjs && node tests/actions.cjs && npm run playtest && node tests/keyboard.cjs && node tests/collectibles.cjs && node tests/campaign.cjs"
+    "test:browser": "node tests/loading.cjs && node tests/layout.cjs && node tests/actions.cjs && npm run playtest && node tests/keyboard.cjs && node tests/collectibles.cjs && node tests/campaign.cjs"
   },
   "devDependencies": {
     "playwright-core": "^1.66.1",

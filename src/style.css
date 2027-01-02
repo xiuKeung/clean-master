@@ -777,3 +777,22 @@ main[data-steps="5"] .tool {
 #picker {
   max-width: 95vw;
 }
+#logo {
+  aspect-ratio: 3/1;
+}
+dialog.loading {
+  max-width: 90vw;
+  padding: 22px 24px;
+  background: #e1fffa;
+  color: #075c62;
+  font-weight: bold;
+}
+.loading progress {
+  display: block;
+  width: 100%;
+  margin: 12px 0;
+  accent-color: #078579;
+}
+.loading button {
+  font-size: 14px;
+}

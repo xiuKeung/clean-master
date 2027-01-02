@@ -33,21 +33,21 @@ export function bubble(c: C, x: number, y: number, r: number, soap = false) {
   disk(c, x + r * 0.28, y + r * 0.56, r * 0.1, "#fffc");
 }
 type Item = Exclude<Level, "keyboard">;
-type Assets = Record<
-  "shoe" | "otter" | "coast" | "treasures" | keyof typeof albums,
-  HTMLImageElement
->;
+type Assets = (
+  key: "shoe" | "otter" | "coast" | "treasures" | keyof typeof albums,
+) => HTMLImageElement;
 export function cleanItem(art: Assets, kind: Item) {
   const base = layer();
-  if (isNew(kind)) drawNew(base, art[catalog[kind].album], catalog[kind]);
+  if (isNew(kind)) drawNew(base, art(catalog[kind].album), catalog[kind]);
   else if (kind === "coin") mint(base);
-  else if (kind === "otter") base.drawImage(art.otter, 52, 28, 996, 664);
+  else if (kind === "otter") base.drawImage(art("otter"), 52, 28, 996, 664);
   else if (kind === "shoe") {
     base.translate(W / 2, H / 2);
     base.rotate(-0.245);
-    base.drawImage(art.shoe, -449, -230, 898, 460);
+    base.drawImage(art("shoe"), -449, -230, 898, 460);
     base.resetTransform();
-  } else drawItem(base, kind === "window" ? art.coast : art.treasures, kind);
+  } else
+    drawItem(base, kind === "window" ? art("coast") : art("treasures"), kind);
   return base;
 }
 export function surfaces(art: Assets, kind: Exclude<Item, NewLevel>) {

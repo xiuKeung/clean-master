@@ -1,7 +1,7 @@
 import { mount } from "./index";
 import { copy } from "./locale";
 const root = document.querySelector("main")!;
-root.textContent = copy.loading;
+root.textContent = "";
 mount(root).catch((e) => {
   console.error(e);
   const retry = document.createElement("button");
